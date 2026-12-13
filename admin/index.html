@@ -119,7 +119,6 @@
   let ACCS = [];
 
   function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
-  function getGuests() { return JSON.parse(localStorage.getItem("guests") || "[]"); }
 
   async function loadProjects() {
     const snap = await db.collection("projects").orderBy("created", "asc").get();
@@ -259,7 +258,7 @@
       if (editIndex >= 0) {
         await db.collection("projects").doc(PROJECTS[editIndex].id).update(p);
       } else {
-        await db.collection("projects").add({ ...p, created: Date.now() });
+        await db.collection("projects").add({ ...p, created: Date.now(), likes: 0 });
       }
       clearForm();
       await refreshAll();
@@ -335,19 +334,26 @@
     } catch (e) { console.error(e); }
   }
 
-  /* ==== ГОСТИ (пока локальные) ==== */
-  function renderGuests() {
+  /* ==== ГОСТИ (теперь из общей базы) ==== */
+  async function renderGuests() {
     const box = document.getElementById("guestList");
-    const g = getGuests();
-    document.getElementById("gCount").textContent = g.length ? "· всего: " + g.length : "";
-    box.innerHTML = g.length ? "" : "<p class='mini'>Гостей пока не было.</p>";
-    g.slice().reverse().forEach(x => {
-      const d = document.createElement("div");
-      d.className = "item";
-      d.innerHTML = "<b>👻 Гость " + esc(x.id) + "</b>" +
-        "<div class='mini'>Визитов: " + x.visits + " · первый: " + esc(x.first) + " · последний: " + esc(x.last) + "</div>";
-      box.appendChild(d);
-    });
+    box.innerHTML = "<p class='mini'>Загрузка...</p>";
+    try {
+      const snap = await db.collection("guests").orderBy("created", "desc").get();
+      const g = snap.docs.map(d => d.data());
+      document.getElementById("gCount").textContent = g.length ? "· всего: " + g.length : "";
+      box.innerHTML = g.length ? "" : "<p class='mini'>Гостей пока не было.</p>";
+      g.forEach(x => {
+        const d = document.createElement("div");
+        d.className = "item";
+        d.innerHTML = "<b>👻 Гость " + esc(x.id) + "</b>" +
+          "<div class='mini'>Визитов: " + x.visits + " · первый: " + esc(x.first) + " · последний: " + esc(x.last) + "</div>";
+        box.appendChild(d);
+      });
+    } catch (e) {
+      console.error(e);
+      box.innerHTML = "<p class='err'>Не удалось загрузить гостей: " + esc(e.message) + "</p>";
+    }
   }
 
   /* ==== ВХОД ==== */
@@ -361,7 +367,7 @@
     document.getElementById("adminPanel").style.display = "block";
     try {
       await refreshAll();
-      renderGuests();
+      await renderGuests();
       const imported = localStorage.getItem("importedToFs") === "1";
       const hasOld = (localStorage.getItem("projects") || "[]") !== "[]" || (localStorage.getItem("accounts") || "[]") !== "[]";
       if (!imported && hasOld) document.getElementById("importBox").style.display = "block";
