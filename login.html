@@ -110,10 +110,10 @@
   </div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="/fb.js"></script>
 <script>
-  function getAccounts() { return JSON.parse(localStorage.getItem("accounts") || "[]"); }
-  function saveAccounts(list) { localStorage.setItem("accounts", JSON.stringify(list)); }
-
   /* ==== КАРТИНКИ: файл или Ctrl+V ==== */
   let regImg = "", editImg = "";
 
@@ -166,8 +166,12 @@
     document.getElementById("regForm").style.display = t === "reg" ? "block" : "none";
   }
 
-  function drawProfile(nick) {
-    const acc = getAccounts().find(a => a.name === nick);
+  async function drawProfile(nick) {
+    let acc = null;
+    try {
+      const d = await db.collection("accounts").doc(nick.toLowerCase()).get();
+      if (d.exists) acc = d.data();
+    } catch (e) { console.error(e); }
     const ava = document.getElementById("pAvatar");
     const let_ = document.getElementById("pAvatarLetter");
     if (acc && acc.img) { ava.src = acc.img; ava.style.display = "block"; let_.style.display = "none"; }
@@ -192,22 +196,21 @@
     area.style.display = area.style.display === "none" ? "block" : "none";
   }
 
-  function saveProfile() {
+  async function saveProfile() {
     const nick = localStorage.getItem("currentUser");
     if (!nick) return;
-    const accs = getAccounts();
-    const acc = accs.find(a => a.name === nick);
-    if (!acc) return;
-    acc.desc = document.getElementById("eDesc").value;
-    if (editImg) acc.img = editImg;
-    saveAccounts(accs);
-    editImg = "";
-    showPrev("editPreview", "");
-    drawProfile(nick);
-    document.getElementById("editArea").style.display = "none";
+    const data = { desc: document.getElementById("eDesc").value };
+    if (editImg) data.img = editImg;
+    try {
+      await db.collection("accounts").doc(nick.toLowerCase()).update(data);
+      editImg = "";
+      showPrev("editPreview", "");
+      await drawProfile(nick);
+      document.getElementById("editArea").style.display = "none";
+    } catch (e) { console.error(e); }
   }
 
-  function doReg() {
+  async function doReg() {
     const name = document.getElementById("rName").value.trim();
     const pass = document.getElementById("rPass").value;
     const pass2 = document.getElementById("rPass2").value;
@@ -220,24 +223,32 @@
     }
     if (pass !== pass2) { err.textContent = "Пароли не совпадают"; err.style.display = "block"; return; }
     if (pass.length < 4) { err.textContent = "Пароль минимум 4 символа"; err.style.display = "block"; return; }
-    const list = getAccounts();
-    if (list.find(a => a.name.toLowerCase() === name.toLowerCase())) {
-      err.textContent = "Такой ник уже занят"; err.style.display = "block"; return;
+    try {
+      const ref = db.collection("accounts").doc(name.toLowerCase());
+      const ex = await ref.get();
+      if (ex.exists) { err.textContent = "Такой ник уже занят"; err.style.display = "block"; return; }
+      await ref.set({ name: name, pass: pass, verified: false, desc: desc, img: regImg || "" });
+      localStorage.setItem("currentUser", name);
+      showHello(name);
+    } catch (e) {
+      err.textContent = "Ошибка: " + e.message; err.style.display = "block";
     }
-    list.push({ name: name, pass: pass, verified: false, desc: desc, img: regImg });
-    saveAccounts(list);
-    localStorage.setItem("currentUser", name);
-    showHello(name);
   }
 
-  function doLogin() {
+  async function doLogin() {
     const name = document.getElementById("lName").value.trim();
     const pass = document.getElementById("lPass").value;
     const err = document.getElementById("lErr");
-    const acc = getAccounts().find(a => a.name.toLowerCase() === name.toLowerCase() && a.pass === pass);
-    if (!acc) { err.textContent = "Неверный ник или пароль"; err.style.display = "block"; return; }
-    localStorage.setItem("currentUser", acc.name);
-    showHello(acc.name);
+    try {
+      const d = await db.collection("accounts").doc(name.toLowerCase()).get();
+      if (!d.exists || d.data().pass !== pass) {
+        err.textContent = "Неверный ник или пароль"; err.style.display = "block"; return;
+      }
+      localStorage.setItem("currentUser", d.data().name);
+      showHello(d.data().name);
+    } catch (e) {
+      err.textContent = "Ошибка: " + e.message; err.style.display = "block";
+    }
   }
 
   function doLogout() { localStorage.removeItem("currentUser"); location.href = "/"; }
