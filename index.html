@@ -73,6 +73,10 @@
   .card .body { padding:16px 18px 18px; }
   .card h3 { margin:0 0 6px; font-size:18px; letter-spacing:-.3px; }
   .card p { margin:0 0 12px; color:var(--muted); font-size:14px; line-height:1.5; min-height:21px; }
+  .card .author { display:flex; align-items:center; gap:8px; margin:0 0 10px; }
+  .card .ava { width:24px; height:24px; border-radius:50%; object-fit:cover; }
+  .card .ava.letter { display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; font-weight:700; font-size:11px; }
+  .card .author a { color:var(--accent); text-decoration:none; font-size:13px; font-weight:600; }
   .card a.btn {
     display:inline-block; padding:9px 18px; border-radius:10px;
     background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff;
@@ -199,6 +203,12 @@
   }
   function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
+  function avaHTML(nick) {
+    const a = getAccounts().find(x => x.name === nick);
+    if (a && a.img) return "<img class='ava' src='" + esc(a.img) + "'>";
+    return "<div class='ava letter'>" + esc((nick || "?")[0].toUpperCase()) + "</div>";
+  }
+
   function coverHTML(p) {
     if (p.img) {
       return "<div class='coverwrap'>" +
@@ -223,6 +233,9 @@
       d.onclick = () => location.href = "project.html?i=" + idx;
       d.innerHTML = coverHTML(p) +
         "<div class='body'>" +
+        (p.author ? "<div class='author'>" + avaHTML(p.author) +
+          "<a href='profile.html?u=" + encodeURIComponent(p.author) + "' onclick='event.stopPropagation()'>" +
+          esc(p.author) + "</a></div>" : "") +
         "<h3>" + esc(p.name) + "</h3>" +
         "<p>" + esc(p.desc || "") + "</p>" +
         (p.link ? "<a class='btn' href='" + esc(p.link) + "' target='_blank' onclick='event.stopPropagation()'>Скачать / Открыть</a>" : "") +
