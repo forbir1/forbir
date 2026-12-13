@@ -27,7 +27,7 @@
 
 <div class="panel" id="loginPanel">
   <h2>Вход</h2>
-  <input type="password" id="pass" placeholder="Пароль">
+  <input type="password" id="pass" placeholder="Пароль" onkeydown="if(event.key==='Enter')login()">
   <p class="err" id="err" style="display:none">Неверный пароль</p>
   <button onclick="login()">Войти</button>
 </div>
@@ -47,7 +47,7 @@
 </div>
 
 <script>
-  const PASSWORD = "forbir2026"; // ← твой пароль
+  const PASSWORD = "forbi67"; // ← новый пароль
   let editIndex = -1;
 
   function load() { return JSON.parse(localStorage.getItem("projects") || "[]"); }
@@ -102,20 +102,19 @@
 
   function login() {
     if (document.getElementById("pass").value === PASSWORD) {
-      localStorage.setItem("admin", "1");
       document.getElementById("err").style.display = "none";
-      showAdmin();
+      document.getElementById("loginPanel").style.display = "none";
+      document.getElementById("adminPanel").style.display = "block";
+      render();
+      renderAccounts();
     } else {
       document.getElementById("err").style.display = "block";
     }
   }
-  function logout() { localStorage.removeItem("admin"); showAdmin(); }
-  function showAdmin() {
-    const logged = localStorage.getItem("admin") === "1";
-    document.getElementById("loginPanel").style.display = logged ? "none" : "block";
-    document.getElementById("adminPanel").style.display = logged ? "block" : "none";
-    render();
-    renderAccounts();
+  function logout() {
+    document.getElementById("adminPanel").style.display = "none";
+    document.getElementById("loginPanel").style.display = "block";
+    document.getElementById("pass").value = "";
   }
 
   function clearForm() {
@@ -153,7 +152,10 @@
   }
 
   function delProject(i) { const list = load(); list.splice(i, 1); save(list); }
-  showAdmin();
+
+  // каждый раз при открытии страницы показываем только вход, без автологина
+  document.getElementById("adminPanel").style.display = "none";
+  document.getElementById("loginPanel").style.display = "block";
 </script>
 </body>
 </html>
