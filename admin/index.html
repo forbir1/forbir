@@ -5,24 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Админ-панель — forbir.fun</title>
 <style>
-  body { font-family: Arial, sans-serif; background: #12121f; color: #eee; margin: 0; padding: 0 20px 60px; }
-  header { text-align: center; padding: 40px 0 10px; }
-  h1 { color: #00d2ff; margin: 0; }
-  .panel { max-width: 600px; margin: 30px auto; background: #1c1c2e; border-radius: 12px; padding: 24px; }
-  input, textarea { width: 100%; box-sizing: border-box; padding: 10px; margin: 6px 0; border-radius: 8px; border: 1px solid #333; background: #262640; color: #fff; }
-  button { padding: 10px 20px; margin: 8px 6px 0 0; border: none; border-radius: 8px; background: #00a2ff; color: #fff; cursor: pointer; font-weight: bold; }
-  button:hover { background: #00d2ff; }
-  .err { color: #ff6b6b; font-size: 14px; }
-  .card { background: #262640; border-radius: 10px; padding: 14px; margin: 10px 0; }
-  .card a { color: #ffd700; }
-  .del { background: #ff4d4d; font-size: 12px; padding: 5px 10px; }
-  #adminPanel { display: none; }
+  body { font-family: Arial, sans-serif; background:#0f0f1a; color:#eee; margin:0; padding:0 16px 60px; }
+  header { text-align:center; padding:40px 0 10px; }
+  h1 { margin:0; font-size:34px; background:linear-gradient(90deg,#00d2ff,#7b5cff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .panel { max-width:600px; margin:30px auto; background:#1c1c2e; border-radius:14px; padding:24px; box-shadow:0 4px 14px #0005; }
+  h2 { margin-top:0; }
+  input, textarea { width:100%; box-sizing:border-box; padding:10px; margin:6px 0; border-radius:8px; border:1px solid #333; background:#262640; color:#fff; font-size:14px; }
+  button { padding:10px 20px; margin:8px 6px 0 0; border:none; border-radius:8px; background:#00a2ff; color:#fff; cursor:pointer; font-weight:bold; }
+  button:hover { background:#00d2ff; }
+  .err { color:#ff6b6b; font-size:14px; }
+  .item { background:#262640; border-radius:10px; padding:14px; margin:10px 0; }
+  .item b { color:#00d2ff; }
+  .del { background:#ff4d4d; font-size:12px; padding:5px 10px; }
+  .edit { background:#7b5cff; font-size:12px; padding:5px 10px; }
+  .mini { color:#999; font-size:12px; }
+  label.vcheck { display:inline-flex; align-items:center; gap:6px; margin-left:10px; cursor:pointer; font-size:13px; }
 </style>
 </head>
 <body>
-<header>
-  <h1>Админ-панель</h1>
-</header>
+<header><h1>⚙️ Админ-панель</h1></header>
 
 <div class="panel" id="loginPanel">
   <h2>Вход</h2>
@@ -31,35 +32,74 @@
   <button onclick="login()">Войти</button>
 </div>
 
-<div class="panel" id="adminPanel">
-  <h2>Добавить проект</h2>
-  <input type="text" id="pName" placeholder="Название проекта">
+<div class="panel" id="adminPanel" style="display:none">
+  <h2 id="formTitle">Добавить проект</h2>
+  <input id="pName" placeholder="Название проекта">
   <textarea id="pDesc" placeholder="Описание"></textarea>
-  <input type="text" id="pLink" placeholder="Ссылка (например, на скачивание)">
-  <button onclick="addProject()">Добавить</button>
+  <input id="pImg" placeholder="Ссылка на картинку (скриншот)">
+  <input id="pLink" placeholder="Ссылка на скачивание">
+  <button onclick="saveProject()" id="addBtn">Добавить</button>
   <button onclick="logout()">Выйти</button>
-  <h2>Управление проектами</h2>
+  <h2>Проекты</h2>
   <div id="list"></div>
+  <h2>👥 Аккаунты</h2>
+  <div id="accList"></div>
 </div>
 
 <script>
-  const PASSWORD = "forbir2026"; // ← поменяй на свой пароль
+  const PASSWORD = "forbir2026"; // ← твой пароль
+  let editIndex = -1;
 
   function load() { return JSON.parse(localStorage.getItem("projects") || "[]"); }
   function save(list) { localStorage.setItem("projects", JSON.stringify(list)); render(); }
+  function getAccounts() { return JSON.parse(localStorage.getItem("accounts") || "[]"); }
+  function saveAccounts(list) { localStorage.setItem("accounts", JSON.stringify(list)); renderAccounts(); }
+  function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
   function render() {
     const list = load();
     const box = document.getElementById("list");
-    box.innerHTML = list.length ? "" : "<p>Пока пусто.</p>";
+    box.innerHTML = list.length ? "" : "<p class='mini'>Пока пусто.</p>";
     list.forEach((p, i) => {
       const d = document.createElement("div");
-      d.className = "card";
-      d.innerHTML = "<b>" + p.name + "</b><br>" + (p.desc || "") +
-        (p.link ? "<br><a href='" + p.link + "'>Открыть</a> " : "") +
+      d.className = "item";
+      d.innerHTML = "<b>" + esc(p.name) + "</b><br>" +
+        (p.img ? "<img src='" + esc(p.img) + "' style='max-width:100%;border-radius:8px;margin:6px 0'>" : "") +
+        esc(p.desc || "") +
+        "<br><button class='edit' onclick='startEdit(" + i + ")'>Изменить</button>" +
         "<button class='del' onclick='delProject(" + i + ")'>Удалить</button>";
       box.appendChild(d);
     });
   }
+
+  function renderAccounts() {
+    const box = document.getElementById("accList");
+    if (!box) return;
+    const accs = getAccounts();
+    box.innerHTML = accs.length ? "" : "<p class='mini'>Аккаунтов пока нет.</p>";
+    accs.forEach((a, i) => {
+      const d = document.createElement("div");
+      d.className = "item";
+      d.innerHTML = "<b>" + esc(a.name) + (a.verified ? " ✅" : "") + "</b><br>" +
+        "<span class='mini'>Пароль: " + esc(a.pass) + "</span>" +
+        "<br><label class='vcheck'><input type='checkbox' style='width:auto' " + (a.verified ? "checked" : "") +
+        " onchange='toggleVerify(" + i + ", this.checked)'> Выдать галочку ✅</label>" +
+        "<button class='del' onclick='delAccount(" + i + ")'>Удалить</button>";
+      box.appendChild(d);
+    });
+  }
+
+  function toggleVerify(i, val) {
+    const accs = getAccounts();
+    accs[i].verified = val;
+    saveAccounts(accs);
+  }
+  function delAccount(i) {
+    const accs = getAccounts();
+    accs.splice(i, 1);
+    saveAccounts(accs);
+  }
+
   function login() {
     if (document.getElementById("pass").value === PASSWORD) {
       localStorage.setItem("admin", "1");
@@ -75,15 +115,43 @@
     document.getElementById("loginPanel").style.display = logged ? "none" : "block";
     document.getElementById("adminPanel").style.display = logged ? "block" : "none";
     render();
+    renderAccounts();
   }
-  function addProject() {
+
+  function clearForm() {
+    ["pName","pDesc","pImg","pLink"].forEach(id => document.getElementById(id).value = "");
+    editIndex = -1;
+    document.getElementById("formTitle").textContent = "Добавить проект";
+    document.getElementById("addBtn").textContent = "Добавить";
+  }
+
+  function saveProject() {
     const name = document.getElementById("pName").value.trim();
     if (!name) return;
+    const p = {
+      name: name,
+      desc: document.getElementById("pDesc").value,
+      img: document.getElementById("pImg").value,
+      link: document.getElementById("pLink").value
+    };
     const list = load();
-    list.push({ name: name, desc: document.getElementById("pDesc").value, link: document.getElementById("pLink").value });
-    document.getElementById("pName").value = ""; document.getElementById("pDesc").value = ""; document.getElementById("pLink").value = "";
+    if (editIndex >= 0) { list[editIndex] = p; } else { list.push(p); }
+    clearForm();
     save(list);
   }
+
+  function startEdit(i) {
+    const p = load()[i];
+    editIndex = i;
+    document.getElementById("pName").value = p.name;
+    document.getElementById("pDesc").value = p.desc || "";
+    document.getElementById("pImg").value = p.img || "";
+    document.getElementById("pLink").value = p.link || "";
+    document.getElementById("formTitle").textContent = "Изменить проект";
+    document.getElementById("addBtn").textContent = "Сохранить";
+    window.scrollTo(0, 0);
+  }
+
   function delProject(i) { const list = load(); list.splice(i, 1); save(list); }
   showAdmin();
 </script>
