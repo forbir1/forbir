@@ -14,7 +14,7 @@
   .sub { color:var(--muted); margin-top:8px; }
   .topbar { max-width:900px; margin:20px auto 0; display:flex; gap:10px; flex-wrap:wrap; justify-content:center; align-items:center; }
   input.search { flex:1; min-width:200px; max-width:420px; padding:12px 16px; border-radius:10px; border:1px solid #3335; background:var(--card); color:var(--text); font-size:15px; }
-  .theme-btn { padding:8px 14px; border-radius:10px; border:1px solid #3335; background:var(--card); cursor:pointer; font-size:16px; }
+  .theme-btn, .acc-btn { padding:10px 16px; border-radius:10px; border:1px solid #3335; background:var(--card); color:var(--text); cursor:pointer; font-size:15px; text-decoration:none; }
   .grid { max-width:900px; margin:30px auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px; }
   .card { background:var(--panel); border-radius:14px; overflow:hidden; box-shadow:0 4px 14px #0003; transition:transform .2s; cursor:pointer; }
   .card:hover { transform:translateY(-4px); }
@@ -26,7 +26,6 @@
   .empty { text-align:center; color:var(--muted); padding:40px 0; }
   .contacts { text-align:center; margin-top:40px; }
   .contacts a { display:inline-block; padding:10px 22px; border-radius:10px; background:#5865F2; color:#fff; text-decoration:none; font-weight:bold; }
-  .contacts a:hover { opacity:.85; }
 </style>
 </head>
 <body>
@@ -37,6 +36,7 @@
 
 <div class="topbar">
   <input class="search" id="search" placeholder="Поиск проектов...">
+  <a class="acc-btn" id="accBtn" href="/login.html"></a>
   <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">🌙</button>
 </div>
 
@@ -48,7 +48,20 @@
 </div>
 
 <script>
-  function load() { return JSON.parse(localStorage.getItem("projects") || "[]"); }
+  function getAccounts() { return JSON.parse(localStorage.getItem("accounts") || "[]"); }
+  function isVerified(nick) {
+    const a = getAccounts().find(x => x.name === nick);
+    return !!(a && a.verified);
+  }
+  function updateAccBtn() {
+    const nick = localStorage.getItem("currentUser");
+    const btn = document.getElementById("accBtn");
+    if (nick) {
+      btn.textContent = (isVerified(nick) ? "👤 " + nick + " ✅" : "👤 " + nick);
+    } else {
+      btn.textContent = "Войти";
+    }
+  }
   function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
   function render() {
     const q = document.getElementById("search").value.toLowerCase();
@@ -70,6 +83,7 @@
       grid.appendChild(d);
     });
   }
+  function load() { return JSON.parse(localStorage.getItem("projects") || "[]"); }
   document.getElementById("search").addEventListener("input", render);
   function toggleTheme() {
     const b = document.body;
@@ -79,6 +93,7 @@
     localStorage.setItem("theme", b.dataset.theme);
   }
   if (localStorage.getItem("theme") === "light") toggleTheme();
+  updateAccBtn();
   render();
 </script>
 </body>
