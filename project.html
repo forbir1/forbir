@@ -25,7 +25,6 @@
   .comment .who { font-weight:bold; color:var(--accent); }
   .comment .when { color:var(--muted); font-size:12px; margin-left:8px; }
   .comment .txt { margin-top:6px; line-height:1.5; white-space:pre-wrap; }
-  .comment input, .comment textarea { all:unset; }
   input.cname, textarea.ctext { width:100%; box-sizing:border-box; padding:10px; margin:8px 0; border-radius:8px; border:1px solid #3335; background:var(--card); color:var(--text); font-size:14px; font-family:Arial, sans-serif; }
   textarea.ctext { min-height:70px; resize:vertical; }
   button.send { padding:10px 22px; border:none; border-radius:8px; background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff; cursor:pointer; font-weight:bold; }
@@ -48,6 +47,7 @@
 
 <script>
   function load() { return JSON.parse(localStorage.getItem("projects") || "[]"); }
+  function getAccounts() { return JSON.parse(localStorage.getItem("accounts") || "[]"); }
   function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
   const i = parseInt(new URLSearchParams(location.search).get("i"));
@@ -83,9 +83,11 @@
     const cbox = document.getElementById("cList");
     cbox.innerHTML = list.length ? "" : "<p class='mini'>Комментариев пока нет. Будь первым!</p>";
     list.forEach((c, idx) => {
+      const v = getAccounts().find(a => a.name === c.name);
+      const badge = (v && v.verified) ? " ✅" : "";
       const d = document.createElement("div");
       d.className = "comment";
-      d.innerHTML = "<span class='who'>" + esc(c.name) + "</span><span class='when'>" + c.time + "</span>" +
+      d.innerHTML = "<span class='who'>" + esc(c.name) + badge + "</span><span class='when'>" + c.time + "</span>" +
         "<div class='txt'>" + esc(c.text) + "</div>" +
         "<button class='like' style='font-size:12px;padding:4px 10px;margin-top:8px' onclick='delComment(" + idx + ")'>Удалить</button>";
       cbox.appendChild(d);
@@ -93,7 +95,8 @@
   }
 
   function addComment() {
-    const name = document.getElementById("cName").value.trim() || "Гость";
+    const cur = localStorage.getItem("currentUser");
+    const name = cur || document.getElementById("cName").value.trim() || "Гость";
     const text = document.getElementById("cText").value.trim();
     if (!text) return;
     const now = new Date();
@@ -132,7 +135,9 @@
   }
 
   const savedName = localStorage.getItem("my_name");
-  if (savedName) document.getElementById("cName").value = savedName;
+  if (savedName && !localStorage.getItem("currentUser")) {
+    document.getElementById("cName").value = savedName;
+  }
 </script>
 </body>
 </html>
