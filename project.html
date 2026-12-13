@@ -5,30 +5,84 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Проект — forbir.fun</title>
 <style>
-  :root { --bg:#0f0f1a; --panel:#1c1c2e; --card:#262640; --text:#eee; --muted:#999; --accent:#00d2ff; --accent2:#7b5cff; }
-  [data-theme="light"] { --bg:#f2f4fa; --panel:#ffffff; --card:#e8ebf5; --text:#222; --muted:#667; --accent:#0088cc; --accent2:#6a4cff; }
-  body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text); margin:0; padding:0 16px 60px; }
-  .wrap { max-width:700px; margin:30px auto; }
+  :root {
+    --bg:#0b0d14; --bg2:#141828; --panel:rgba(30,34,54,.85); --card:rgba(45,50,78,.55);
+    --text:#eef1ff; --muted:#8a91b4; --accent:#4cc9f0; --accent2:#8f6cff;
+    --border:rgba(255,255,255,.08); --shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  [data-theme="light"] {
+    --bg:#dfe3ec; --bg2:#cdd3e0; --panel:rgba(252,253,255,.92); --card:rgba(215,221,233,.8);
+    --text:#232a3f; --muted:#5d6580; --accent:#0a7fd0; --accent2:#6a4cff;
+    --border:rgba(30,40,70,.12); --shadow:0 10px 30px rgba(50,70,120,.12);
+  }
+  * { box-sizing:border-box; }
+  body {
+    font-family:-apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background:radial-gradient(1200px 600px at 20% -10%, var(--bg2), transparent),
+               radial-gradient(1000px 500px at 90% 110%, var(--bg2), transparent), var(--bg);
+    color:var(--text); margin:0; padding:0 20px 80px; min-height:100vh;
+    transition:background .4s, color .4s; -webkit-font-smoothing:antialiased;
+  }
+  .wrap { max-width:720px; margin:30px auto; position:relative; z-index:1; }
   a.back { color:var(--accent); text-decoration:none; font-size:14px; }
-  .panel { background:var(--panel); border-radius:14px; overflow:hidden; box-shadow:0 4px 14px #0003; margin-top:14px; }
-  .panel img.cover { width:100%; display:block; max-height:350px; object-fit:cover; }
-  .panel .body { padding:24px; }
-  h1 { margin:0 0 6px; }
+  a.back:hover { text-decoration:underline; }
+  .panel {
+    background:var(--panel); border:1px solid var(--border); border-radius:18px; overflow:hidden;
+    box-shadow:var(--shadow); backdrop-filter:blur(10px); margin-top:14px; animation:pop .35s ease both;
+  }
+  @keyframes pop { from { opacity:0; transform:translateY(10px);} to { opacity:1; transform:none;} }
+  .coverwrap { position:relative; max-height:380px; background:var(--card); }
+  .panel img.cover { width:100%; display:block; max-height:380px; object-fit:cover; }
+  .nophoto {
+    display:flex; align-items:center; justify-content:center; height:200px;
+    color:var(--muted); font-size:14px; letter-spacing:.5px;
+  }
+  .panel .body { padding:24px 26px; }
+  h1 { margin:0 0 6px; font-size:clamp(26px, 5vw, 34px); letter-spacing:-.5px; }
   .date { color:var(--muted); font-size:13px; margin-bottom:14px; }
-  p.desc { color:var(--text); line-height:1.6; font-size:15px; white-space:pre-wrap; }
-  a.btn { display:inline-block; padding:10px 22px; border-radius:8px; background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff; text-decoration:none; font-weight:bold; margin-top:10px; }
-  .like { background:none; border:1px solid #3335; color:var(--text); border-radius:20px; padding:8px 16px; cursor:pointer; font-size:14px; margin-left:10px; }
+  p.desc { color:var(--text); line-height:1.65; font-size:15px; white-space:pre-wrap; }
+  .actions { display:flex; align-items:center; gap:10px; margin-top:16px; flex-wrap:wrap; }
+  a.btn {
+    display:inline-block; padding:11px 24px; border-radius:10px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff;
+    text-decoration:none; font-weight:600; transition:opacity .2s, transform .15s, box-shadow .2s;
+  }
+  a.btn:hover { opacity:.9; transform:translateY(-1px); box-shadow:var(--shadow); }
+  .like {
+    background:none; border:1px solid var(--border); color:var(--text); border-radius:20px;
+    padding:9px 18px; cursor:pointer; font-size:14px; transition:border-color .2s, transform .15s;
+  }
+  .like:hover { border-color:var(--accent); transform:translateY(-1px); }
   .like.liked { border-color:var(--accent); color:var(--accent); }
-  .comments { background:var(--panel); border-radius:14px; padding:24px; margin-top:16px; box-shadow:0 4px 14px #0003; }
-  .comments h2 { margin:0 0 14px; font-size:20px; }
-  .comment { background:var(--card); border-radius:10px; padding:12px 14px; margin:10px 0; }
-  .comment .who { font-weight:bold; color:var(--accent); }
+  .comments {
+    background:var(--panel); border:1px solid var(--border); border-radius:18px;
+    padding:24px 26px; margin-top:16px; box-shadow:var(--shadow); backdrop-filter:blur(10px);
+  }
+  .comments h2 { margin:0 0 14px; font-size:20px; letter-spacing:-.3px; }
+  .comment { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 16px; margin:10px 0; }
+  .comment .who { font-weight:600; color:var(--accent); }
   .comment .when { color:var(--muted); font-size:12px; margin-left:8px; }
-  .comment .txt { margin-top:6px; line-height:1.5; white-space:pre-wrap; }
-  textarea.ctext { width:100%; box-sizing:border-box; padding:10px; margin:8px 0; border-radius:8px; border:1px solid #3335; background:var(--card); color:var(--text); font-size:14px; font-family:Arial, sans-serif; min-height:70px; resize:vertical; }
-  button.send { padding:10px 22px; border:none; border-radius:8px; background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff; cursor:pointer; font-weight:bold; }
-  .loginhint { background:var(--card); border-radius:10px; padding:14px; text-align:center; }
-  .loginhint a { color:var(--accent); font-weight:bold; text-decoration:none; }
+  .comment .txt { margin-top:6px; line-height:1.55; white-space:pre-wrap; }
+  textarea.ctext {
+    width:100%; box-sizing:border-box; padding:12px; margin:8px 0; border-radius:12px;
+    border:1px solid var(--border); background:var(--card); color:var(--text);
+    font-size:14px; font-family:inherit; min-height:72px; resize:vertical; outline:none;
+    transition:border-color .2s, box-shadow .2s;
+  }
+  textarea.ctext:focus { border-color:var(--accent); box-shadow:0 0 0 4px rgba(76,201,240,.15); }
+  button.send {
+    padding:10px 24px; border:none; border-radius:10px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff;
+    cursor:pointer; font-weight:600; transition:opacity .2s, transform .15s;
+  }
+  button.send:hover { opacity:.9; transform:translateY(-1px); }
+  .loginhint { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; text-align:center; }
+  .loginhint a { color:var(--accent); font-weight:600; text-decoration:none; }
+  .del {
+    background:none; border:1px solid var(--border); color:var(--muted); border-radius:8px;
+    font-size:12px; padding:4px 10px; margin-top:8px; cursor:pointer; transition:border-color .2s, color .2s;
+  }
+  .del:hover { border-color:#ff6b6b; color:#ff6b6b; }
   .missing { text-align:center; color:var(--muted); padding:60px 0; }
   .mini { color:var(--muted); font-size:13px; }
 </style>
@@ -49,6 +103,16 @@
   function getAccounts() { return JSON.parse(localStorage.getItem("accounts") || "[]"); }
   function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
+  function coverHTML(p) {
+    if (p.img) {
+      return "<div class='coverwrap'>" +
+        "<img class='cover' src='" + esc(p.img) + "' alt='' " +
+        "onerror=\"this.style.display='none'; this.parentElement.querySelector('.nophoto').style.display='flex'\">" +
+        "<div class='nophoto'>Нет фото 📷</div></div>";
+    }
+    return "<div class='coverwrap'><div class='nophoto'>Нет фото 📷</div></div>";
+  }
+
   const i = parseInt(new URLSearchParams(location.search).get("i"));
   const p = load()[i];
   const box = document.getElementById("content");
@@ -57,18 +121,18 @@
     box.innerHTML = "<div class='missing'>Проект не найден 🤷</div>";
   } else {
     document.title = p.name + " — forbir.fun";
-    const likedKey = "liked_" + i;
-    const liked = localStorage.getItem(likedKey) === "1";
+    const liked = localStorage.getItem("liked_" + i) === "1";
     const likes = parseInt(localStorage.getItem("likes_" + i) || "0");
     box.innerHTML = "<div class='panel'>" +
-      (p.img ? "<img class='cover' src='" + esc(p.img) + "' alt=''>" : "") +
+      coverHTML(p) +
       "<div class='body'><h1>" + esc(p.name) + "</h1>" +
       "<div class='date'>Проект on forbir.fun</div>" +
       "<p class='desc'>" + esc(p.desc || "") + "</p>" +
+      "<div class='actions'>" +
       (p.link ? "<a class='btn' href='" + esc(p.link) + "' target='_blank'>Скачать / Открыть</a>" : "") +
       "<button class='like" + (liked ? " liked" : "") + "' id='likeBtn' onclick='toggleLike()'>" +
       (liked ? "❤️ " : "🤍 ") + likes + "</button>" +
-      "</div></div>";
+      "</div></div></div>";
     document.getElementById("commentsBlock").style.display = "block";
     renderForm();
     renderComments();
@@ -105,7 +169,7 @@
       d.className = "comment";
       d.innerHTML = "<span class='who'>" + esc(c.name) + badge + "</span><span class='when'>" + c.time + "</span>" +
         "<div class='txt'>" + esc(c.text) + "</div>" +
-        "<button class='like' style='font-size:12px;padding:4px 10px;margin-top:8px' onclick='delComment(" + idx + ")'>Удалить</button>";
+        "<button class='del' onclick='delComment(" + idx + ")'>Удалить</button>";
       cbox.appendChild(d);
     });
   }
