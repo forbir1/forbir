@@ -33,4 +33,80 @@
       <input id="lName" placeholder="Ник">
       <input id="lPass" type="password" placeholder="Пароль">
       <p class="err" id="lErr" style="display:none"></p>
-      <button
+      <button class="big" onclick="doLogin()">Войти</button>
+    </div>
+
+    <div id="regForm" style="display:none">
+      <input id="rName" placeholder="Придумай ник">
+      <input id="rPass" type="password" placeholder="Придумай пароль">
+      <input id="rPass2" type="password" placeholder="Повтори пароль">
+      <p class="err" id="rErr" style="display:none"></p>
+      <button class="big" onclick="doReg()">Зарегистрироваться</button>
+    </div>
+  </div>
+
+  <div class="panel" id="helloPanel" style="display:none">
+    <h1 id="helloTitle"></h1>
+    <p id="helloInfo" class="ok"></p>
+    <button class="big" onclick="goHome()">На главную</button>
+    <button class="big" style="background:#ff4d4d" onclick="doLogout()">Выйти из аккаунта</button>
+  </div>
+</div>
+
+<script>
+  function getAccounts() { return JSON.parse(localStorage.getItem("accounts") || "[]"); }
+  function saveAccounts(list) { localStorage.setItem("accounts", JSON.stringify(list)); }
+
+  function showTab(t) {
+    document.getElementById("tabLogin").classList.toggle("active", t === "login");
+    document.getElementById("tabReg").classList.toggle("active", t === "reg");
+    document.getElementById("loginForm").style.display = t === "login" ? "block" : "none";
+    document.getElementById("regForm").style.display = t === "reg" ? "block" : "none";
+  }
+
+  function showHello(nick) {
+    const acc = getAccounts().find(a => a.name === nick);
+    document.getElementById("authPanel").style.display = "none";
+    document.getElementById("helloPanel").style.display = "block";
+    document.getElementById("helloTitle").textContent = "Привет, " + nick + (acc && acc.verified ? " ✅" : "") + "!";
+    document.getElementById("helloInfo").textContent = acc && acc.verified
+      ? "У тебя галочка верификации!"
+      : "Галочку верификации выдаёт админ :)";
+  }
+
+  function doReg() {
+    const name = document.getElementById("rName").value.trim();
+    const pass = document.getElementById("rPass").value;
+    const pass2 = document.getElementById("rPass2").value;
+    const err = document.getElementById("rErr");
+    if (!name || !pass) { err.textContent = "Заполни все поля"; err.style.display = "block"; return; }
+    if (pass !== pass2) { err.textContent = "Пароли не совпадают"; err.style.display = "block"; return; }
+    if (pass.length < 4) { err.textContent = "Пароль минимум 4 символа"; err.style.display = "block"; return; }
+    const list = getAccounts();
+    if (list.find(a => a.name.toLowerCase() === name.toLowerCase())) {
+      err.textContent = "Такой ник уже занят"; err.style.display = "block"; return;
+    }
+    list.push({ name: name, pass: pass, verified: false });
+    saveAccounts(list);
+    localStorage.setItem("currentUser", name);
+    showHello(name);
+  }
+
+  function doLogin() {
+    const name = document.getElementById("lName").value.trim();
+    const pass = document.getElementById("lPass").value;
+    const err = document.getElementById("lErr");
+    const acc = getAccounts().find(a => a.name.toLowerCase() === name.toLowerCase() && a.pass === pass);
+    if (!acc) { err.textContent = "Неверный ник или пароль"; err.style.display = "block"; return; }
+    localStorage.setItem("currentUser", acc.name);
+    showHello(acc.name);
+  }
+
+  function doLogout() { localStorage.removeItem("currentUser"); location.href = "/"; }
+  function goHome() { location.href = "/"; }
+
+  const cur = localStorage.getItem("currentUser");
+  if (cur) showHello(cur);
+</script>
+</body>
+</html>
