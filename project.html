@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Проект — forbir.fun</title>
+<style>
+  :root { --bg:#0f0f1a; --panel:#1c1c2e; --card:#262640; --text:#eee; --muted:#999; --accent:#00d2ff; --accent2:#7b5cff; }
+  [data-theme="light"] { --bg:#f2f4fa; --panel:#ffffff; --card:#e8ebf5; --text:#222; --muted:#667; --accent:#0088cc; --accent2:#6a4cff; }
+  body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text); margin:0; padding:0 16px 60px; }
+  .wrap { max-width:700px; margin:30px auto; }
+  a.back { color:var(--accent); text-decoration:none; font-size:14px; }
+  .panel { background:var(--panel); border-radius:14px; overflow:hidden; box-shadow:0 4px 14px #0003; margin-top:14px; }
+  .panel img.cover { width:100%; display:block; max-height:350px; object-fit:cover; }
+  .panel .body { padding:24px; }
+  h1 { margin:0 0 6px; }
+  .date { color:var(--muted); font-size:13px; margin-bottom:14px; }
+  p.desc { color:var(--text); line-height:1.6; font-size:15px; white-space:pre-wrap; }
+  a.btn { display:inline-block; padding:10px 22px; border-radius:8px; background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff; text-decoration:none; font-weight:bold; margin-top:10px; }
+  .like { background:none; border:1px solid #3335; color:var(--text); border-radius:20px; padding:8px 16px; cursor:pointer; font-size:14px; margin-left:10px; }
+  .like.liked { border-color:var(--accent); color:var(--accent); }
+  .comments { background:var(--panel); border-radius:14px; padding:24px; margin-top:16px; box-shadow:0 4px 14px #0003; }
+  .comments h2 { margin:0 0 14px; font-size:20px; }
+  .comment { background:var(--card); border-radius:10px; padding:12px 14px; margin:10px 0; }
+  .comment .who { font-weight:bold; color:var(--accent); }
+  .comment .when { color:var(--muted); font-size:12px; margin-left:8px; }
+  .comment .txt { margin-top:6px; line-height:1.5; white-space:pre-wrap; }
+  .comment input, .comment textarea { all:unset; }
+  input.cname, textarea.ctext { width:100%; box-sizing:border-box; padding:10px; margin:8px 0; border-radius:8px; border:1px solid #3335; background:var(--card); color:var(--text); font-size:14px; font-family:Arial, sans-serif; }
+  textarea.ctext { min-height:70px; resize:vertical; }
+  button.send { padding:10px 22px; border:none; border-radius:8px; background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff; cursor:pointer; font-weight:bold; }
+  .missing { text-align:center; color:var(--muted); padding:60px 0; }
+  .mini { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">← Назад на главную</a>
+  <div id="content"></div>
+  <div class="comments" id="commentsBlock" style="display:none">
+    <h2>💬 Комментарии <span class="mini" id="cCount"></span></h2>
+    <div id="cList"></div>
+    <input class="cname" id="cName" placeholder="Твоё имя (или ник)">
+    <textarea class="ctext" id="cText" placeholder="Напиши комментарий..."></textarea>
+    <button class="send" onclick="addComment()">Отправить</button>
+  </div>
+</div>
+
+<script>
+  function load() { return JSON.parse(localStorage.getItem("projects") || "[]"); }
+  function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+  const i = parseInt(new URLSearchParams(location.search).get("i"));
+  const p = load()[i];
+  const box = document.getElementById("content");
+
+  if (!p) {
+    box.innerHTML = "<div class='missing'>Проект не найден 🤷</div>";
+  } else {
+    document.title = p.name + " — forbir.fun";
+    const likedKey = "liked_" + i;
+    const liked = localStorage.getItem(likedKey) === "1";
+    const likes = parseInt(localStorage.getItem("likes_" + i) || "0");
+    box.innerHTML = "<div class='panel'>" +
+      (p.img ? "<img class='cover' src='" + esc(p.img) + "' alt=''>" : "") +
+      "<div class='body'><h1>" + esc(p.name) + "</h1>" +
+      "<div class='date'>Проект on forbir.fun</div>" +
+      "<p class='desc'>" + esc(p.desc || "") + "</p>" +
+      (p.link ? "<a class='btn' href='" + esc(p.link) + "' target='_blank'>Скачать / Открыть</a>" : "") +
+      "<button class='like" + (liked ? " liked" : "") + "' id='likeBtn' onclick='toggleLike()'>" +
+      (liked ? "❤️ " : "🤍 ") + likes + "</button>" +
+      "</div></div>";
+    document.getElementById("commentsBlock").style.display = "block";
+    renderComments();
+  }
+
+  function ckey() { return "comments_" + i; }
+  function loadComments() { return JSON.parse(localStorage.getItem(ckey()) || "[]"); }
+
+  function renderComments() {
+    const list = loadComments();
+    document.getElementById("cCount").textContent = list.length ? "· " + list.length : "";
+    const cbox = document.getElementById("cList");
+    cbox.innerHTML = list.length ? "" : "<p class='mini'>Комментариев пока нет. Будь первым!</p>";
+    list.forEach((c, idx) => {
+      const d = document.createElement("div");
+      d.className = "comment";
+      d.innerHTML = "<span class='who'>" + esc(c.name) + "</span><span class='when'>" + c.time + "</span>" +
+        "<div class='txt'>" + esc(c.text) + "</div>" +
+        "<button class='like' style='font-size:12px;padding:4px 10px;margin-top:8px' onclick='delComment(" + idx + ")'>Удалить</button>";
+      cbox.appendChild(d);
+    });
+  }
+
+  function addComment() {
+    const name = document.getElementById("cName").value.trim() || "Гость";
+    const text = document.getElementById("cText").value.trim();
+    if (!text) return;
+    const now = new Date();
+    const time = now.toLocaleDateString("ru-RU") + " " + now.toLocaleTimeString("ru-RU", {hour:"2-digit", minute:"2-digit"});
+    const list = loadComments();
+    list.unshift({ name: name, text: text, time: time });
+    localStorage.setItem("my_name", name);
+    localStorage.setItem(ckey(), JSON.stringify(list));
+    document.getElementById("cText").value = "";
+    renderComments();
+  }
+
+  function delComment(idx) {
+    const list = loadComments();
+    list.splice(idx, 1);
+    localStorage.setItem(ckey(), JSON.stringify(list));
+    renderComments();
+  }
+
+  function toggleLike() {
+    const key = "liked_" + i;
+    const liked = localStorage.getItem(key) === "1";
+    const likes = parseInt(localStorage.getItem("likes_" + i) || "0");
+    if (liked) {
+      localStorage.setItem(key, "0");
+      localStorage.setItem("likes_" + i, String(Math.max(0, likes - 1)));
+    } else {
+      localStorage.setItem(key, "1");
+      localStorage.setItem("likes_" + i, String(likes + 1));
+    }
+    const btn = document.getElementById("likeBtn");
+    const nowLiked = !liked;
+    const nowLikes = nowLiked ? likes + 1 : likes - 1;
+    btn.textContent = (nowLiked ? "❤️ " : "🤍 ") + Math.max(0, nowLikes);
+    btn.classList.toggle("liked", nowLiked);
+  }
+
+  const savedName = localStorage.getItem("my_name");
+  if (savedName) document.getElementById("cName").value = savedName;
+</script>
+</body>
+</html>
