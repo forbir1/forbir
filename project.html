@@ -39,6 +39,10 @@
   }
   .panel .body { padding:24px 26px; }
   h1 { margin:0 0 6px; font-size:clamp(26px, 5vw, 34px); letter-spacing:-.5px; }
+  .author { display:flex; align-items:center; gap:10px; margin:0 0 12px; cursor:pointer; }
+  .author-ava { width:40px; height:40px; border-radius:50%; object-fit:cover; }
+  .author-ava.letter { display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; font-weight:700; font-size:16px; }
+  .alnk { color:var(--accent); }
   .date { color:var(--muted); font-size:13px; margin-bottom:14px; }
   p.desc { color:var(--text); line-height:1.65; font-size:15px; white-space:pre-wrap; }
   .actions { display:flex; align-items:center; gap:10px; margin-top:16px; flex-wrap:wrap; }
@@ -103,6 +107,12 @@
   function getAccounts() { return JSON.parse(localStorage.getItem("accounts") || "[]"); }
   function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
+  function avaHTML(nick, cls) {
+    const a = getAccounts().find(x => x.name === nick);
+    if (a && a.img) return "<img class='" + cls + "' src='" + esc(a.img) + "'>";
+    return "<div class='" + cls + " letter'>" + esc((nick || "?")[0].toUpperCase()) + "</div>";
+  }
+
   function coverHTML(p) {
     if (p.img) {
       return "<div class='coverwrap'>" +
@@ -123,9 +133,17 @@
     document.title = p.name + " — forbir.fun";
     const liked = localStorage.getItem("liked_" + i) === "1";
     const likes = parseInt(localStorage.getItem("likes_" + i) || "0");
+    const authorAcc = p.author ? getAccounts().find(a => a.name === p.author) : null;
+    const author = p.author
+      ? "<div class='author' onclick=\"location.href='profile.html?u=" + encodeURIComponent(p.author) + "'\">" +
+        avaHTML(p.author, "author-ava") +
+        "<span class='mini'>Автор: </span><b class='alnk'>" + esc(p.author) +
+        (authorAcc && authorAcc.verified ? " ✅" : "") + "</b></div>"
+      : "";
     box.innerHTML = "<div class='panel'>" +
       coverHTML(p) +
       "<div class='body'><h1>" + esc(p.name) + "</h1>" +
+      author +
       "<div class='date'>Проект on forbir.fun</div>" +
       "<p class='desc'>" + esc(p.desc || "") + "</p>" +
       "<div class='actions'>" +
@@ -167,7 +185,8 @@
       const badge = (v && v.verified) ? " ✅" : "";
       const d = document.createElement("div");
       d.className = "comment";
-      d.innerHTML = "<span class='who'>" + esc(c.name) + badge + "</span><span class='when'>" + c.time + "</span>" +
+      d.innerHTML = "<span class='who' style='cursor:pointer' onclick=\"location.href='profile.html?u=" +
+        encodeURIComponent(c.name) + "'\">" + esc(c.name) + badge + "</span><span class='when'>" + c.time + "</span>" +
         "<div class='txt'>" + esc(c.text) + "</div>" +
         "<button class='del' onclick='delComment(" + idx + ")'>Удалить</button>";
       cbox.appendChild(d);
