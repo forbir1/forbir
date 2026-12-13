@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Админ-панель — forbir.fun</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #12121f; color: #eee; margin: 0; padding: 0 20px 60px; }
+  header { text-align: center; padding: 40px 0 10px; }
+  h1 { color: #00d2ff; margin: 0; }
+  .panel { max-width: 600px; margin: 30px auto; background: #1c1c2e; border-radius: 12px; padding: 24px; }
+  input, textarea { width: 100%; box-sizing: border-box; padding: 10px; margin: 6px 0; border-radius: 8px; border: 1px solid #333; background: #262640; color: #fff; }
+  button { padding: 10px 20px; margin: 8px 6px 0 0; border: none; border-radius: 8px; background: #00a2ff; color: #fff; cursor: pointer; font-weight: bold; }
+  button:hover { background: #00d2ff; }
+  .err { color: #ff6b6b; font-size: 14px; }
+  .card { background: #262640; border-radius: 10px; padding: 14px; margin: 10px 0; }
+  .card a { color: #ffd700; }
+  .del { background: #ff4d4d; font-size: 12px; padding: 5px 10px; }
+  #adminPanel { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Админ-панель</h1>
+</header>
+
+<div class="panel" id="loginPanel">
+  <h2>Вход</h2>
+  <input type="password" id="pass" placeholder="Пароль">
+  <p class="err" id="err" style="display:none">Неверный пароль</p>
+  <button onclick="login()">Войти</button>
+</div>
+
+<div class="panel" id="adminPanel">
+  <h2>Добавить проект</h2>
+  <input type="text" id="pName" placeholder="Название проекта">
+  <textarea id="pDesc" placeholder="Описание"></textarea>
+  <input type="text" id="pLink" placeholder="Ссылка (например, на скачивание)">
+  <button onclick="addProject()">Добавить</button>
+  <button onclick="logout()">Выйти</button>
+  <h2>Управление проектами</h2>
+  <div id="list"></div>
+</div>
+
+<script>
+  const PASSWORD = "forbir2026"; // ← поменяй на свой пароль
+
+  function load() { return JSON.parse(localStorage.getItem("projects") || "[]"); }
+  function save(list) { localStorage.setItem("projects", JSON.stringify(list)); render(); }
+  function render() {
+    const list = load();
+    const box = document.getElementById("list");
+    box.innerHTML = list.length ? "" : "<p>Пока пусто.</p>";
+    list.forEach((p, i) => {
+      const d = document.createElement("div");
+      d.className = "card";
+      d.innerHTML = "<b>" + p.name + "</b><br>" + (p.desc || "") +
+        (p.link ? "<br><a href='" + p.link + "'>Открыть</a> " : "") +
+        "<button class='del' onclick='delProject(" + i + ")'>Удалить</button>";
+      box.appendChild(d);
+    });
+  }
+  function login() {
+    if (document.getElementById("pass").value === PASSWORD) {
+      localStorage.setItem("admin", "1");
+      document.getElementById("err").style.display = "none";
+      showAdmin();
+    } else {
+      document.getElementById("err").style.display = "block";
+    }
+  }
+  function logout() { localStorage.removeItem("admin"); showAdmin(); }
+  function showAdmin() {
+    const logged = localStorage.getItem("admin") === "1";
+    document.getElementById("loginPanel").style.display = logged ? "none" : "block";
+    document.getElementById("adminPanel").style.display = logged ? "block" : "none";
+    render();
+  }
+  function addProject() {
+    const name = document.getElementById("pName").value.trim();
+    if (!name) return;
+    const list = load();
+    list.push({ name: name, desc: document.getElementById("pDesc").value, link: document.getElementById("pLink").value });
+    document.getElementById("pName").value = ""; document.getElementById("pDesc").value = ""; document.getElementById("pLink").value = "";
+    save(list);
+  }
+  function delProject(i) { const list = load(); list.splice(i, 1); save(list); }
+  showAdmin();
+</script>
+</body>
+</html>
