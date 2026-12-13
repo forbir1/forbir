@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Заработать ары — forbir.fun</title>
+<style>
+  :root {
+    --bg:#0b0d14; --bg2:#141828; --panel:rgba(30,34,54,.85); --card:rgba(45,50,78,.55);
+    --text:#eef1ff; --muted:#8a91b4; --accent:#4cc9f0; --accent2:#8f6cff;
+    --border:rgba(255,255,255,.08); --shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  [data-theme="light"] {
+    --bg:#dfe3ec; --bg2:#cdd3e0; --panel:rgba(252,253,255,.92); --card:rgba(215,221,233,.8);
+    --text:#232a3f; --muted:#5d6580; --accent:#0a7fd0; --accent2:#6a4cff;
+    --border:rgba(30,40,70,.12); --shadow:0 10px 30px rgba(50,70,120,.12);
+  }
+  * { box-sizing:border-box; }
+  body {
+    font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:radial-gradient(1200px 600px at 20% -10%, var(--bg2), transparent),
+               radial-gradient(1000px 500px at 90% 110%, var(--bg2), transparent), var(--bg);
+    color:var(--text); margin:0; padding:0 20px 60px; min-height:100vh;
+    transition:background .4s, color .4s; -webkit-font-smoothing:antialiased;
+  }
+  .wrap { max-width:440px; margin:40px auto; }
+  a.back { color:var(--accent); text-decoration:none; font-size:14px; }
+  .panel {
+    background:var(--panel); border:1px solid var(--border); border-radius:18px;
+    padding:28px; margin-top:14px; box-shadow:var(--shadow); backdrop-filter:blur(10px);
+    text-align:center; animation:pop .35s ease both;
+  }
+  @keyframes pop { from { opacity:0; transform:translateY(10px);} to { opacity:1; transform:none;} }
+  h1 { margin:0 0 6px; font-size:28px; letter-spacing:-.5px; }
+  .mini { color:var(--muted); font-size:13px; }
+  .coin {
+    width:170px; height:170px; border-radius:50%; border:none; cursor:pointer;
+    margin:26px 0 18px; font-size:74px; line-height:1;
+    background:radial-gradient(circle at 32% 30%, #ffe08a, #f5b942 55%, #c98a1e);
+    box-shadow:0 12px 34px rgba(245,185,66,.4), inset 0 -6px 14px rgba(0,0,0,.25);
+    transition:transform .08s ease; user-select:none; -webkit-tap-highlight-color:transparent;
+  }
+  .coin:active { transform:scale(.92); }
+  .count { font-size:44px; font-weight:800; letter-spacing:-1px;
+    background:linear-gradient(90deg,#f5b942,#ffdd7a);
+    -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .count-label { color:var(--muted); font-size:14px; margin-bottom:22px; }
+  .loginhint { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; }
+  .loginhint a { color:var(--accent); font-weight:600; text-decoration:none; }
+  .plus {
+    position:fixed; pointer-events:none; font-weight:800; font-size:22px; color:#f5b942;
+    text-shadow:0 2px 8px rgba(0,0,0,.4); animation:rise 1s ease forwards; z-index:5;
+  }
+  @keyframes rise { from { opacity:1; transform:translateY(0);} to { opacity:0; transform:translateY(-70px);} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">← На главную</a>
+  <div id="content"><div class="panel"><p class="mini">Загрузка...</p></div></div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="/fb.js"></script>
+<script>
+  const nick = localStorage.getItem("currentUser");
+  const box = document.getElementById("content");
+
+  if (!nick) {
+    box.innerHTML = "<div class='panel'><h1>🪙 Ары</h1>" +
+      "<div class='loginhint' style='margin-top:14px'>Чтобы зарабатывать ары, " +
+      "<a href='/projects/login.html'>войдите в аккаунт</a> 👤<br>" +
+      "<span class='mini'>Ары привязаны к аккаунту и копятся навсегда</span></div></div>";
+  } else {
+    box.innerHTML = "<div class='panel'>" +
+      "<h1>🪙 Ары <span class='mini'>· " + nick + "</span></h1>" +
+      "<div class='count' id='cnt'>0</div>" +
+      "<div class='count-label'>твои ары</div>" +
+      "<button class='coin' id='coin'>🪙</button>" +
+      "<p class='mini'>Кликай по монетке — ары копятся в твоём аккаунте и сохраняются автоматически</p>" +
+      "</div>";
+
+    const ref = db.collection("accounts").doc(nick.toLowerCase());
+    let shown = 0, pending = 0;
+    const cnt = document.getElementById("cnt");
+    const coin = document.getElementById("coin");
+
+    function render() { cnt.textContent = shown.toLocaleString("ru-RU"); }
+
+    ref.get().then(d => {
+      if (d.exists && d.data().ars) shown = d.data().ars;
+      render();
+    }).catch(e => console.error(e));
+
+    function flush() {
+      if (!pending) return;
+      const n = pending;
+      pending = 0;
+      ref.set({ ars: firebase.firestore.FieldValue.increment(n) }, { merge: true })
+        .catch(e => { pending += n; console.error(e); });
+    }
+
+    coin.addEventListener("pointerdown", e => {
+      shown++; pending++; render();
+      const p = document.createElement("div");
+      p.className = "plus";
+      p.textContent = "+1";
+      p.style.left = (e.clientX - 10) + "px";
+      p.style.top = (e.clientY - 30) + "px";
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 1000);
+    });
+
+    setInterval(flush, 3000);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+  }
+</script>
+</body>
+</html>
