@@ -34,12 +34,12 @@
   @keyframes pop { from { opacity:0; transform:translateY(10px);} to { opacity:1; transform:none;} }
   h2 { margin:28px 0 10px; font-size:20px; letter-spacing:-.3px; }
   h2:first-of-type { margin-top:0; }
-  input, textarea {
+  input, textarea, select {
     width:100%; box-sizing:border-box; padding:11px; margin:6px 0; border-radius:10px;
     border:1px solid var(--border); background:var(--card); color:var(--text);
     font-size:14px; font-family:inherit; outline:none; transition:border-color .2s, box-shadow .2s;
   }
-  input:focus, textarea:focus { border-color:var(--accent); box-shadow:0 0 0 4px rgba(76,201,240,.15); }
+  input:focus, textarea:focus, select:focus { border-color:var(--accent); box-shadow:0 0 0 4px rgba(76,201,240,.15); }
   textarea { min-height:64px; resize:vertical; }
   button { padding:10px 20px; margin:8px 6px 0 0; border:none; border-radius:10px; background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff; cursor:pointer; font-weight:600; transition:opacity .2s, transform .15s; }
   button:hover { opacity:.9; transform:translateY(-1px); }
@@ -86,6 +86,7 @@
   <input id="pImgUrl" placeholder="...или вставь ссылку на картинку">
 
   <input id="pLink" placeholder="Ссылка на скачивание">
+  <select id="pAuthor"></select>
   <button onclick="saveProject()" id="addBtn">Добавить</button>
   <button onclick="clearForm()" style="background:var(--card);color:var(--text);border:1px solid var(--border)">Очистить</button>
   <button onclick="logout()" style="background:none;border:1px solid var(--border);color:var(--muted)">Выйти</button>
@@ -108,7 +109,7 @@
   function load() { return JSON.parse(localStorage.getItem("projects") || "[]"); }
   function save(list) { localStorage.setItem("projects", JSON.stringify(list)); render(); }
   function getAccounts() { return JSON.parse(localStorage.getItem("accounts") || "[]"); }
-  function saveAccounts(list) { localStorage.setItem("accounts", JSON.stringify(list)); renderAccounts(); }
+  function saveAccounts(list) { localStorage.setItem("accounts", JSON.stringify(list)); renderAccounts(); fillAuthors(); }
   function getGuests() { return JSON.parse(localStorage.getItem("guests") || "[]"); }
   function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
@@ -141,6 +142,9 @@
 
   function pickFile(f) { fileToDataUrl(f, setProjectImg); }
 
+  let pasteTarget = "project";
+  let pendingAccIndex = -1;
+
   document.addEventListener("paste", e => {
     if (!e.clipboardData) return;
     for (const it of e.clipboardData.items) {
@@ -152,8 +156,6 @@
     }
   });
 
-  // куда вставлять: в проект или в аватар аккаунта
-  let pasteTarget = "project";
   function fileToUrlTarget(f) {
     fileToDataUrl(f, dataUrl => {
       if (pasteTarget === "project") setProjectImg(dataUrl);
@@ -168,6 +170,11 @@
   }
 
   /* ==== ПРОЕКТЫ ==== */
+  function fillAuthors() {
+    document.getElementById("pAuthor").innerHTML = "<option value=''>— без автора —</option>" +
+      getAccounts().map(a => "<option value='" + esc(a.name) + "'>" + esc(a.name) + "</option>").join("");
+  }
+
   function render() {
     const list = load();
     const box = document.getElementById("list");
@@ -175,7 +182,8 @@
     list.forEach((p, i) => {
       const d = document.createElement("div");
       d.className = "item";
-      d.innerHTML = "<b>" + esc(p.name) + "</b><br>" +
+      d.innerHTML = "<b>" + esc(p.name) + "</b>" +
+        (p.author ? "<span class='mini'> · автор: " + esc(p.author) + "</span>" : "") + "<br>" +
         (p.img ? "<img src='" + esc(p.img) + "' style='max-width:100%;max-height:120px;border-radius:8px;margin:6px 0'>" : "") +
         esc(p.desc || "") +
         "<br><button class='edit' onclick='startEdit(" + i + ")'>Изменить</button>" +
@@ -186,8 +194,10 @@
 
   function clearForm() {
     ["pName","pDesc","pLink","pImgUrl"].forEach(id => document.getElementById(id).value = "");
+    document.getElementById("pAuthor").value = "";
     setProjectImg("");
     editIndex = -1;
+    pasteTarget = "project";
     document.getElementById("formTitle").textContent = "Добавить проект";
     document.getElementById("addBtn").textContent = "Добавить";
   }
@@ -199,7 +209,8 @@
       name: name,
       desc: document.getElementById("pDesc").value,
       img: imgData || document.getElementById("pImgUrl").value.trim(),
-      link: document.getElementById("pLink").value
+      link: document.getElementById("pLink").value,
+      author: document.getElementById("pAuthor").value
     };
     const list = load();
     if (editIndex >= 0) { list[editIndex] = p; } else { list.push(p); }
@@ -210,11 +221,13 @@
   function startEdit(i) {
     const p = load()[i];
     editIndex = i;
+    pasteTarget = "project";
     document.getElementById("pName").value = p.name;
     document.getElementById("pDesc").value = p.desc || "";
     document.getElementById("pImgUrl").value = (p.img && !p.img.startsWith("data:")) ? p.img : "";
     setProjectImg(p.img && p.img.startsWith("data:") ? p.img : "");
     document.getElementById("pLink").value = p.link || "";
+    document.getElementById("pAuthor").value = p.author || "";
     document.getElementById("formTitle").textContent = "Изменить проект";
     document.getElementById("addBtn").textContent = "Сохранить";
     window.scrollTo(0, 0);
@@ -246,7 +259,6 @@
     });
   }
 
-  let pendingAccIndex = -1;
   function askAvatar(i) {
     pendingAccIndex = i;
     pasteTarget = "avatar";
@@ -288,7 +300,7 @@
       document.getElementById("err").style.display = "none";
       document.getElementById("loginPanel").style.display = "none";
       document.getElementById("adminPanel").style.display = "block";
-      render(); renderAccounts(); renderGuests();
+      render(); renderAccounts(); renderGuests(); fillAuthors();
     } else {
       document.getElementById("err").style.display = "block";
     }
