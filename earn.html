@@ -23,35 +23,46 @@
     color:var(--text); margin:0; padding:0 20px 60px; min-height:100vh;
     transition:background .4s, color .4s; -webkit-font-smoothing:antialiased;
   }
-  .wrap { max-width:440px; margin:40px auto; }
+  .wrap { max-width:560px; margin:30px auto; }
   a.back { color:var(--accent); text-decoration:none; font-size:14px; }
   .panel {
     background:var(--panel); border:1px solid var(--border); border-radius:18px;
-    padding:28px; margin-top:14px; box-shadow:var(--shadow); backdrop-filter:blur(10px);
-    text-align:center; animation:pop .35s ease both;
+    padding:24px 26px; margin-top:14px; box-shadow:var(--shadow); backdrop-filter:blur(10px);
+    animation:pop .35s ease both;
   }
   @keyframes pop { from { opacity:0; transform:translateY(10px);} to { opacity:1; transform:none;} }
-  h1 { margin:0 0 6px; font-size:28px; letter-spacing:-.5px; }
+  h1 { margin:0 0 4px; font-size:26px; letter-spacing:-.5px; }
+  h2 { margin:26px 0 10px; font-size:18px; letter-spacing:-.3px; }
   .mini { color:var(--muted); font-size:13px; }
-  .coin {
-    width:170px; height:170px; border-radius:50%; border:none; cursor:pointer;
-    margin:26px 0 18px; font-size:74px; line-height:1;
-    background:radial-gradient(circle at 32% 30%, #ffe08a, #f5b942 55%, #c98a1e);
-    box-shadow:0 12px 34px rgba(245,185,66,.4), inset 0 -6px 14px rgba(0,0,0,.25);
-    transition:transform .08s ease; user-select:none; -webkit-tap-highlight-color:transparent;
-  }
-  .coin:active { transform:scale(.92); }
-  .count { font-size:44px; font-weight:800; letter-spacing:-1px;
+  .balance {
+    font-size:38px; font-weight:800; letter-spacing:-1px;
     background:linear-gradient(90deg,#f5b942,#ffdd7a);
-    -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .count-label { color:var(--muted); font-size:14px; margin-bottom:22px; }
-  .loginhint { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; }
-  .loginhint a { color:var(--accent); font-weight:600; text-decoration:none; }
-  .plus {
-    position:fixed; pointer-events:none; font-weight:800; font-size:22px; color:#f5b942;
-    text-shadow:0 2px 8px rgba(0,0,0,.4); animation:rise 1s ease forwards; z-index:5;
+    -webkit-background-clip:text; background-clip:text; color:transparent;
   }
-  @keyframes rise { from { opacity:1; transform:translateY(0);} to { opacity:0; transform:translateY(-70px);} }
+  .task {
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+    padding:16px 18px; margin:12px 0;
+  }
+  .task .tt { font-weight:700; font-size:16px; }
+  .task .td { color:var(--muted); font-size:14px; margin:6px 0 10px; white-space:pre-wrap; }
+  .reward {
+    display:inline-block; padding:4px 12px; border-radius:12px; font-weight:700; font-size:14px;
+    background:linear-gradient(90deg,#f5b942,#ffdd7a); color:#3d2a05; margin-left:8px;
+  }
+  button.do {
+    padding:9px 20px; border:none; border-radius:10px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff;
+    cursor:pointer; font-weight:600; font-size:14px; transition:opacity .2s, transform .15s;
+  }
+  button.do:hover { opacity:.9; transform:translateY(-1px); }
+  button.do:disabled { opacity:.5; cursor:default; transform:none; }
+  .st { font-size:13px; margin-left:8px; }
+  .st.pending { color:#f5b942; }
+  .st.done { color:#4cff88; }
+  .st.rejected { color:#ff6b6b; }
+  .loginhint { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; }
+  .loginhint a { color:var(--accent); font-weight:600; text-decoration:none; }
+  .sub { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 16px; margin:8px 0; font-size:14px; }
 </style>
 </head>
 <body>
@@ -64,56 +75,101 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="/fb.js"></script>
 <script>
+  function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
   const nick = localStorage.getItem("currentUser");
   const box = document.getElementById("content");
 
   if (!nick) {
     box.innerHTML = "<div class='panel'><h1>🪙 Ары</h1>" +
       "<div class='loginhint' style='margin-top:14px'>Чтобы зарабатывать ары, " +
-      "<a href='/projects/login.html'>войдите в аккаунт</a> 👤<br>" +
-      "<span class='mini'>Ары привязаны к аккаунту и копятся навсегда</span></div></div>";
+      "<a href='/login.html'>войдите в аккаунт</a> 👤<br>" +
+      "<span class='mini'>Выполняй задания — получай ары. Награду начисляет админ</span></div></div>";
   } else {
     box.innerHTML = "<div class='panel'>" +
-      "<h1>🪙 Ары <span class='mini'>· " + nick + "</span></h1>" +
-      "<div class='count' id='cnt'>0</div>" +
-      "<div class='count-label'>твои ары</div>" +
-      "<button class='coin' id='coin'>🪙</button>" +
-      "<p class='mini'>Кликай по монетке — ары копятся в твоём аккаунте и сохраняются автоматически</p>" +
+      "<h1>🪙 Задания <span class='mini'>· " + esc(nick) + "</span></h1>" +
+      "<div class='balance' id='bal'>...</div>" +
+      "<div class='mini'>твои ары</div>" +
+      "<h2>🎯 Доступные задания</h2>" +
+      "<div id='taskList'><p class='mini'>Загрузка...</p></div>" +
+      "<h2>📨 Мои заявки</h2>" +
+      "<div id='subList'><p class='mini'>Загрузка...</p></div>" +
       "</div>";
 
-    const ref = db.collection("accounts").doc(nick.toLowerCase());
-    let shown = 0, pending = 0;
-    const cnt = document.getElementById("cnt");
-    const coin = document.getElementById("coin");
+    const accRef = db.collection("accounts").doc(nick.toLowerCase());
 
-    function render() { cnt.textContent = shown.toLocaleString("ru-RU"); }
-
-    ref.get().then(d => {
-      if (d.exists && d.data().ars) shown = d.data().ars;
-      render();
-    }).catch(e => console.error(e));
-
-    function flush() {
-      if (!pending) return;
-      const n = pending;
-      pending = 0;
-      ref.set({ ars: firebase.firestore.FieldValue.increment(n) }, { merge: true })
-        .catch(e => { pending += n; console.error(e); });
+    async function loadBalance() {
+      try {
+        const d = await accRef.get();
+        const ars = (d.exists && d.data().ars) ? d.data().ars : 0;
+        document.getElementById("bal").textContent = ars.toLocaleString("ru-RU");
+      } catch (e) { console.error(e); }
     }
 
-    coin.addEventListener("pointerdown", e => {
-      shown++; pending++; render();
-      const p = document.createElement("div");
-      p.className = "plus";
-      p.textContent = "+1";
-      p.style.left = (e.clientX - 10) + "px";
-      p.style.top = (e.clientY - 30) + "px";
-      document.body.appendChild(p);
-      setTimeout(() => p.remove(), 1000);
-    });
+    function stBadge(s) {
+      if (s === "done") return "<span class='st done'>✅ Принято</span>";
+      if (s === "rejected") return "<span class='st rejected'>❌ Отклонено</span>";
+      return "<span class='st pending'>⏳ На проверке</span>";
+    }
 
-    setInterval(flush, 3000);
-    document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+    async function loadTasks() {
+      const tbox = document.getElementById("taskList");
+      const sbox = document.getElementById("subList");
+      try {
+        const [ts, ss] = await Promise.all([
+          db.collection("tasks").orderBy("created", "desc").get(),
+          db.collection("submissions").where("user", "==", nick).orderBy("created", "desc").get()
+        ]);
+        const subs = ss.docs.map(d => ({ id: d.id, ...d.data() }));
+        const byTask = {};
+        subs.forEach(s => { if (!byTask[s.taskId]) byTask[s.taskId] = s.status; });
+
+        tbox.innerHTML = ts.empty ? "<p class='mini'>Заданий пока нет — заглядывай позже!</p>" : "";
+        ts.forEach(doc => {
+          const t = doc.data();
+          const had = byTask[doc.id];
+          let btn;
+          if (had === "done") btn = "<span class='st done'>✅ Выполнено</span>";
+          else if (had === "pending") btn = "<span class='st pending'>⏳ На проверке</span>";
+          else if (had === "rejected") btn = "<button class='do' onclick='claim(\"" + doc.id + "\")'>Отправить снова</button>";
+          else btn = "<button class='do' onclick='claim(\"" + doc.id + "\")'>Выполнено!</button>";
+          tbox.innerHTML += "<div class='task'><span class='tt'>" + esc(t.title) + "</span>" +
+            "<span class='reward'>+" + t.reward + " аров</span>" +
+            "<div class='td'>" + esc(t.desc || "") + "</div>" + btn + "</div>";
+        });
+
+        sbox.innerHTML = subs.length ? "" : "<p class='mini'>Заявок пока нет.</p>";
+        subs.slice(0, 20).forEach(s => {
+          sbox.innerHTML += "<div class='sub'><b>" + esc(s.taskTitle) + "</b>" +
+            stBadge(s.status) + "<div class='mini'>" + esc(s.time || "") + "</div></div>";
+        });
+      } catch (e) {
+        console.error(e);
+        tbox.innerHTML = "<p class='mini'>Ошибка загрузки заданий 🙃</p>";
+      }
+    }
+
+    window.claim = async function(taskId) {
+      try {
+        const td = await db.collection("tasks").doc(taskId).get();
+        if (!td.exists) return;
+        const t = td.data();
+        const now = new Date();
+        await db.collection("submissions").add({
+          user: nick,
+          taskId: taskId,
+          taskTitle: t.title || "",
+          reward: t.reward || 0,
+          status: "pending",
+          time: now.toLocaleDateString("ru-RU") + " " + now.toLocaleTimeString("ru-RU", {hour:"2-digit", minute:"2-digit"}),
+          created: Date.now()
+        });
+        await loadTasks();
+      } catch (e) { console.error(e); }
+    };
+
+    loadBalance();
+    loadTasks();
   }
 </script>
 </body>
