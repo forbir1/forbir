@@ -163,6 +163,24 @@
   }
   tick();
 
+  /* ==== УЧЁТ ГОСТЕЙ ==== */
+  if (!localStorage.getItem("currentUser")) {
+    const guests = JSON.parse(localStorage.getItem("guests") || "[]");
+    let me = guests.find(x => x.id === localStorage.getItem("guestId"));
+    if (!me) {
+      const id = Math.random().toString(36).slice(2, 8);
+      localStorage.setItem("guestId", id);
+      me = { id: id, visits: 0, first: "", last: "" };
+      guests.push(me);
+    }
+    const now = new Date();
+    const stamp = now.toLocaleDateString("ru-RU") + " " + now.toLocaleTimeString("ru-RU", {hour:"2-digit", minute:"2-digit"});
+    if (!me.first) me.first = stamp;
+    me.visits++;
+    me.last = stamp;
+    localStorage.setItem("guests", JSON.stringify(guests));
+  }
+
   /* ==== САЙТ ==== */
   function load() { return JSON.parse(localStorage.getItem("projects") || "[]"); }
   function getAccounts() { return JSON.parse(localStorage.getItem("accounts") || "[]"); }
