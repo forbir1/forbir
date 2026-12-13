@@ -1,29 +1,70 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Админ-панель — forbir.fun</title>
 <style>
-  body { font-family: Arial, sans-serif; background:#0f0f1a; color:#eee; margin:0; padding:0 16px 60px; }
-  header { text-align:center; padding:40px 0 10px; }
-  h1 { margin:0; font-size:34px; background:linear-gradient(90deg,#00d2ff,#7b5cff); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .panel { max-width:600px; margin:30px auto; background:#1c1c2e; border-radius:14px; padding:24px; box-shadow:0 4px 14px #0005; }
-  h2 { margin-top:0; }
-  input, textarea { width:100%; box-sizing:border-box; padding:10px; margin:6px 0; border-radius:8px; border:1px solid #333; background:#262640; color:#fff; font-size:14px; }
-  button { padding:10px 20px; margin:8px 6px 0 0; border:none; border-radius:8px; background:#00a2ff; color:#fff; cursor:pointer; font-weight:bold; }
-  button:hover { background:#00d2ff; }
+  :root {
+    --bg:#0b0d14; --bg2:#141828; --panel:rgba(30,34,54,.85); --card:rgba(45,50,78,.55);
+    --text:#eef1ff; --muted:#8a91b4; --accent:#4cc9f0; --accent2:#8f6cff;
+    --border:rgba(255,255,255,.08); --shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  [data-theme="light"] {
+    --bg:#dfe3ec; --bg2:#cdd3e0; --panel:rgba(252,253,255,.92); --card:rgba(215,221,233,.8);
+    --text:#232a3f; --muted:#5d6580; --accent:#0a7fd0; --accent2:#6a4cff;
+    --border:rgba(30,40,70,.12); --shadow:0 10px 30px rgba(50,70,120,.12);
+  }
+  * { box-sizing:border-box; }
+  body {
+    font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:radial-gradient(1200px 600px at 20% -10%, var(--bg2), transparent),
+               radial-gradient(1000px 500px at 90% 110%, var(--bg2), transparent), var(--bg);
+    color:var(--text); margin:0; padding:0 20px 80px; min-height:100vh;
+    transition:background .4s, color .4s; -webkit-font-smoothing:antialiased;
+  }
+  header { text-align:center; padding:40px 0 8px; display:flex; justify-content:center; align-items:center; gap:14px; }
+  h1 { margin:0; font-size:34px; letter-spacing:-1px; background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .theme-btn { padding:8px 14px; border-radius:12px; border:1px solid var(--border); background:var(--panel); color:var(--text); cursor:pointer; }
+  .panel {
+    max-width:640px; margin:24px auto; background:var(--panel); border:1px solid var(--border);
+    border-radius:18px; padding:24px 26px; box-shadow:var(--shadow); backdrop-filter:blur(10px);
+    animation:pop .35s ease both;
+  }
+  @keyframes pop { from { opacity:0; transform:translateY(10px);} to { opacity:1; transform:none;} }
+  h2 { margin:28px 0 10px; font-size:20px; letter-spacing:-.3px; }
+  h2:first-of-type { margin-top:0; }
+  input, textarea {
+    width:100%; box-sizing:border-box; padding:11px; margin:6px 0; border-radius:10px;
+    border:1px solid var(--border); background:var(--card); color:var(--text);
+    font-size:14px; font-family:inherit; outline:none; transition:border-color .2s, box-shadow .2s;
+  }
+  input:focus, textarea:focus { border-color:var(--accent); box-shadow:0 0 0 4px rgba(76,201,240,.15); }
+  textarea { min-height:64px; resize:vertical; }
+  button { padding:10px 20px; margin:8px 6px 0 0; border:none; border-radius:10px; background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff; cursor:pointer; font-weight:600; transition:opacity .2s, transform .15s; }
+  button:hover { opacity:.9; transform:translateY(-1px); }
   .err { color:#ff6b6b; font-size:14px; }
-  .item { background:#262640; border-radius:10px; padding:14px; margin:10px 0; }
-  .item b { color:#00d2ff; }
-  .del { background:#ff4d4d; font-size:12px; padding:5px 10px; }
-  .edit { background:#7b5cff; font-size:12px; padding:5px 10px; }
-  .mini { color:#999; font-size:12px; }
-  label.vcheck { display:inline-flex; align-items:center; gap:6px; margin-left:10px; cursor:pointer; font-size:13px; }
+  .item { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; margin:10px 0; }
+  .item b { color:var(--accent); }
+  .mini { color:var(--muted); font-size:12px; }
+  .imgbtn { background:var(--card); color:var(--text); border:1px dashed var(--border); border-radius:12px; width:100%; padding:16px; text-align:center; cursor:pointer; margin-top:6px; font-weight:normal; }
+  .imgbtn:hover { border-color:var(--accent); transform:none; opacity:1; }
+  .preview { max-width:100%; max-height:150px; border-radius:10px; margin-top:8px; display:block; }
+  .row { display:flex; align-items:flex-start; gap:12px; }
+  .avatar { width:44px; height:44px; border-radius:50%; object-fit:cover; flex-shrink:0; }
+  .avatar.letter { display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; font-weight:700; font-size:18px; }
+  label.vcheck { display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:13px; margin-top:6px; }
+  .del { background:none; border:1px solid var(--border); color:var(--muted); border-radius:8px; font-size:12px; padding:4px 10px; cursor:pointer; margin-top:6px; }
+  .del:hover { border-color:#ff6b6b; color:#ff6b6b; }
+  .edit { background:none; border:1px solid var(--border); color:var(--muted); border-radius:8px; font-size:12px; padding:4px 10px; cursor:pointer; margin-top:6px; }
+  .edit:hover { border-color:var(--accent); color:var(--accent); }
 </style>
 </head>
 <body>
-<header><h1>⚙️ Админ-панель</h1></header>
+<header>
+  <h1>⚙️ Админ-панель</h1>
+  <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">🌙</button>
+</header>
 
 <div class="panel" id="loginPanel">
   <h2>Вход</h2>
@@ -36,26 +77,97 @@
   <h2 id="formTitle">Добавить проект</h2>
   <input id="pName" placeholder="Название проекта">
   <textarea id="pDesc" placeholder="Описание"></textarea>
-  <input id="pImg" placeholder="Ссылка на картинку (скриншот)">
+
+  <div id="imgBox" class="imgbtn" onclick="document.getElementById('imgFile').click()">
+    🖼 Кликни, чтобы выбрать фото — или просто вставь картинку через Ctrl+V
+  </div>
+  <input type="file" id="imgFile" accept="image/*" style="display:none" onchange="pickFile(this.files[0])">
+  <img id="imgPreview" class="preview" style="display:none">
+  <input id="pImgUrl" placeholder="...или вставь ссылку на картинку">
+
   <input id="pLink" placeholder="Ссылка на скачивание">
   <button onclick="saveProject()" id="addBtn">Добавить</button>
-  <button onclick="logout()">Выйти</button>
-  <h2>Проекты</h2>
+  <button onclick="clearForm()" style="background:var(--card);color:var(--text);border:1px solid var(--border)">Очистить</button>
+  <button onclick="logout()" style="background:none;border:1px solid var(--border);color:var(--muted)">Выйти</button>
+
+  <h2>📁 Проекты</h2>
   <div id="list"></div>
+
   <h2>👥 Аккаунты</h2>
   <div id="accList"></div>
+
+  <h2>👻 Гости сайта <span class="mini" id="gCount"></span></h2>
+  <div id="guestList"></div>
 </div>
 
 <script>
-  const PASSWORD = "forbi67"; // ← новый пароль
+  const PASSWORD = "forbi67";
   let editIndex = -1;
+  let imgData = "";
 
   function load() { return JSON.parse(localStorage.getItem("projects") || "[]"); }
   function save(list) { localStorage.setItem("projects", JSON.stringify(list)); render(); }
   function getAccounts() { return JSON.parse(localStorage.getItem("accounts") || "[]"); }
   function saveAccounts(list) { localStorage.setItem("accounts", JSON.stringify(list)); renderAccounts(); }
+  function getGuests() { return JSON.parse(localStorage.getItem("guests") || "[]"); }
   function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
+  /* ==== ЗАГРУЗКА КАРТИНКИ (файл или Ctrl+V) ==== */
+  function fileToDataUrl(file, cb) {
+    if (!file || !file.type.startsWith("image/")) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 500;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        cb(c.toDataURL("image/jpeg", 0.8));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function setProjectImg(dataUrl) {
+    imgData = dataUrl;
+    const prev = document.getElementById("imgPreview");
+    if (dataUrl) { prev.src = dataUrl; prev.style.display = "block"; }
+    else { prev.style.display = "none"; }
+  }
+
+  function pickFile(f) { fileToDataUrl(f, setProjectImg); }
+
+  document.addEventListener("paste", e => {
+    if (!e.clipboardData) return;
+    for (const it of e.clipboardData.items) {
+      if (it.type && it.type.startsWith("image/")) {
+        const f = it.getAsFile();
+        if (f) { e.preventDefault(); fileToUrlTarget(f); }
+        return;
+      }
+    }
+  });
+
+  // куда вставлять: в проект или в аватар аккаунта
+  let pasteTarget = "project";
+  function fileToUrlTarget(f) {
+    fileToDataUrl(f, dataUrl => {
+      if (pasteTarget === "project") setProjectImg(dataUrl);
+      if (pasteTarget === "avatar" && pendingAccIndex >= 0) setAccountAvatar(pendingAccIndex, dataUrl);
+    });
+  }
+
+  function setAccountAvatar(i, dataUrl) {
+    const accs = getAccounts();
+    accs[i].img = dataUrl;
+    saveAccounts(accs);
+  }
+
+  /* ==== ПРОЕКТЫ ==== */
   function render() {
     const list = load();
     const box = document.getElementById("list");
@@ -64,7 +176,7 @@
       const d = document.createElement("div");
       d.className = "item";
       d.innerHTML = "<b>" + esc(p.name) + "</b><br>" +
-        (p.img ? "<img src='" + esc(p.img) + "' style='max-width:100%;border-radius:8px;margin:6px 0'>" : "") +
+        (p.img ? "<img src='" + esc(p.img) + "' style='max-width:100%;max-height:120px;border-radius:8px;margin:6px 0'>" : "") +
         esc(p.desc || "") +
         "<br><button class='edit' onclick='startEdit(" + i + ")'>Изменить</button>" +
         "<button class='del' onclick='delProject(" + i + ")'>Удалить</button>";
@@ -72,53 +184,9 @@
     });
   }
 
-  function renderAccounts() {
-    const box = document.getElementById("accList");
-    if (!box) return;
-    const accs = getAccounts();
-    box.innerHTML = accs.length ? "" : "<p class='mini'>Аккаунтов пока нет.</p>";
-    accs.forEach((a, i) => {
-      const d = document.createElement("div");
-      d.className = "item";
-      d.innerHTML = "<b>" + esc(a.name) + (a.verified ? " ✅" : "") + "</b><br>" +
-        "<span class='mini'>Пароль: " + esc(a.pass) + "</span>" +
-        "<br><label class='vcheck'><input type='checkbox' style='width:auto' " + (a.verified ? "checked" : "") +
-        " onchange='toggleVerify(" + i + ", this.checked)'> Выдать галочку ✅</label>" +
-        "<button class='del' onclick='delAccount(" + i + ")'>Удалить</button>";
-      box.appendChild(d);
-    });
-  }
-
-  function toggleVerify(i, val) {
-    const accs = getAccounts();
-    accs[i].verified = val;
-    saveAccounts(accs);
-  }
-  function delAccount(i) {
-    const accs = getAccounts();
-    accs.splice(i, 1);
-    saveAccounts(accs);
-  }
-
-  function login() {
-    if (document.getElementById("pass").value === PASSWORD) {
-      document.getElementById("err").style.display = "none";
-      document.getElementById("loginPanel").style.display = "none";
-      document.getElementById("adminPanel").style.display = "block";
-      render();
-      renderAccounts();
-    } else {
-      document.getElementById("err").style.display = "block";
-    }
-  }
-  function logout() {
-    document.getElementById("adminPanel").style.display = "none";
-    document.getElementById("loginPanel").style.display = "block";
-    document.getElementById("pass").value = "";
-  }
-
   function clearForm() {
-    ["pName","pDesc","pImg","pLink"].forEach(id => document.getElementById(id).value = "");
+    ["pName","pDesc","pLink","pImgUrl"].forEach(id => document.getElementById(id).value = "");
+    setProjectImg("");
     editIndex = -1;
     document.getElementById("formTitle").textContent = "Добавить проект";
     document.getElementById("addBtn").textContent = "Добавить";
@@ -130,7 +198,7 @@
     const p = {
       name: name,
       desc: document.getElementById("pDesc").value,
-      img: document.getElementById("pImg").value,
+      img: imgData || document.getElementById("pImgUrl").value.trim(),
       link: document.getElementById("pLink").value
     };
     const list = load();
@@ -144,7 +212,8 @@
     editIndex = i;
     document.getElementById("pName").value = p.name;
     document.getElementById("pDesc").value = p.desc || "";
-    document.getElementById("pImg").value = p.img || "";
+    document.getElementById("pImgUrl").value = (p.img && !p.img.startsWith("data:")) ? p.img : "";
+    setProjectImg(p.img && p.img.startsWith("data:") ? p.img : "");
     document.getElementById("pLink").value = p.link || "";
     document.getElementById("formTitle").textContent = "Изменить проект";
     document.getElementById("addBtn").textContent = "Сохранить";
@@ -153,7 +222,92 @@
 
   function delProject(i) { const list = load(); list.splice(i, 1); save(list); }
 
-  // каждый раз при открытии страницы показываем только вход, без автологина
+  /* ==== АККАУНТЫ ==== */
+  function renderAccounts() {
+    const box = document.getElementById("accList");
+    const accs = getAccounts();
+    box.innerHTML = accs.length ? "" : "<p class='mini'>Аккаунтов пока нет.</p>";
+    accs.forEach((a, i) => {
+      const ava = a.img
+        ? "<img class='avatar' src='" + esc(a.img) + "'>"
+        : "<div class='avatar letter'>" + esc((a.name || "?")[0].toUpperCase()) + "</div>";
+      const d = document.createElement("div");
+      d.className = "item";
+      d.innerHTML = "<div class='row'>" + ava + "<div style='flex:1'>" +
+        "<b>" + esc(a.name) + (a.verified ? " ✅" : "") + "</b>" +
+        "<div class='mini'>Пароль: " + esc(a.pass) + "</div>" +
+        (a.desc ? "<div class='mini'>" + esc(a.desc) + "</div>" : "") +
+        "<label class='vcheck'><input type='checkbox' style='width:auto' " + (a.verified ? "checked" : "") +
+        " onchange='toggleVerify(" + i + ", this.checked)'> Галочка ✅</label>" +
+        " <button class='edit' onclick='askAvatar(" + i + ")'>Фото</button>" +
+        " <button class='del' onclick='delAccount(" + i + ")'>Удалить</button>" +
+        "</div></div>";
+      box.appendChild(d);
+    });
+  }
+
+  let pendingAccIndex = -1;
+  function askAvatar(i) {
+    pendingAccIndex = i;
+    pasteTarget = "avatar";
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "image/*";
+    inp.onchange = () => fileToUrlTarget(inp.files[0]);
+    inp.click();
+  }
+
+  function toggleVerify(i, val) {
+    const accs = getAccounts();
+    accs[i].verified = val;
+    saveAccounts(accs);
+  }
+  function delAccount(i) {
+    const accs = getAccounts();
+    accs.splice(i, 1);
+    saveAccounts(accs);
+  }
+
+  /* ==== ГОСТИ ==== */
+  function renderGuests() {
+    const box = document.getElementById("guestList");
+    const g = getGuests();
+    document.getElementById("gCount").textContent = g.length ? "· всего: " + g.length : "";
+    box.innerHTML = g.length ? "" : "<p class='mini'>Гостей пока не было.</p>";
+    g.slice().reverse().forEach(x => {
+      const d = document.createElement("div");
+      d.className = "item";
+      d.innerHTML = "<b>👻 Гость " + esc(x.id) + "</b>" +
+        "<div class='mini'>Визитов: " + x.visits + " · первый: " + esc(x.first) + " · последний: " + esc(x.last) + "</div>";
+      box.appendChild(d);
+    });
+  }
+
+  /* ==== ВХОД ==== */
+  function login() {
+    if (document.getElementById("pass").value === PASSWORD) {
+      document.getElementById("err").style.display = "none";
+      document.getElementById("loginPanel").style.display = "none";
+      document.getElementById("adminPanel").style.display = "block";
+      render(); renderAccounts(); renderGuests();
+    } else {
+      document.getElementById("err").style.display = "block";
+    }
+  }
+  function logout() {
+    document.getElementById("adminPanel").style.display = "none";
+    document.getElementById("loginPanel").style.display = "block";
+    document.getElementById("pass").value = "";
+  }
+
+  function toggleTheme() {
+    const b = document.body;
+    const dark = b.dataset.theme === "dark";
+    b.dataset.theme = dark ? "light" : "dark";
+    document.getElementById("themeBtn").textContent = dark ? "☀️" : "🌙";
+    localStorage.setItem("theme", b.dataset.theme);
+  }
+  if (localStorage.getItem("theme") === "light") toggleTheme();
+
   document.getElementById("adminPanel").style.display = "none";
   document.getElementById("loginPanel").style.display = "block";
 </script>
