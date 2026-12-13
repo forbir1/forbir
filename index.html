@@ -1,49 +1,83 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>forbir.fun — Minecraft проекты</title>
 <style>
-  body { font-family: Arial, sans-serif; background: #12121f; color: #eee; margin: 0; padding: 0 20px 60px; }
-  header { text-align: center; padding: 40px 0 10px; }
-  h1 { color: #00d2ff; margin: 0; }
-  .sub { color: #999; margin-top: 6px; }
-  .panel { max-width: 600px; margin: 30px auto; background: #1c1c2e; border-radius: 12px; padding: 24px; }
-  .card { background: #262640; border-radius: 10px; padding: 14px; margin: 10px 0; }
-  .card a { color: #ffd700; }
-  a.admin-link { color: #666; font-size: 13px; }
+  :root { --bg:#0f0f1a; --panel:#1c1c2e; --card:#262640; --text:#eee; --muted:#999; --accent:#00d2ff; --accent2:#7b5cff; }
+  [data-theme="light"] { --bg:#f2f4fa; --panel:#ffffff; --card:#e8ebf5; --text:#222; --muted:#667; --accent:#0088cc; --accent2:#6a4cff; }
+  * { box-sizing:border-box; }
+  body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text); margin:0; padding:0 16px 60px; transition: background .3s, color .3s; }
+  header { text-align:center; padding:50px 0 10px; }
+  h1 { margin:0; font-size:42px; background:linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { color:var(--muted); margin-top:8px; }
+  .topbar { max-width:900px; margin:20px auto 0; display:flex; gap:10px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  input.search { flex:1; min-width:200px; max-width:420px; padding:12px 16px; border-radius:10px; border:1px solid #3335; background:var(--card); color:var(--text); font-size:15px; }
+  .theme-btn { padding:8px 14px; border-radius:10px; border:1px solid #3335; background:var(--card); cursor:pointer; font-size:16px; }
+  .grid { max-width:900px; margin:30px auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px; }
+  .card { background:var(--panel); border-radius:14px; overflow:hidden; box-shadow:0 4px 14px #0003; transition:transform .2s; }
+  .card:hover { transform:translateY(-4px); }
+  .card img.cover { width:100%; height:150px; object-fit:cover; display:block; }
+  .card .body { padding:14px; }
+  .card h3 { margin:0 0 6px; }
+  .card p { margin:0 0 10px; color:var(--muted); font-size:14px; }
+  .card a.btn { display:inline-block; padding:8px 16px; border-radius:8px; background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff; text-decoration:none; font-weight:bold; font-size:14px; }
+  .empty { text-align:center; color:var(--muted); padding:40px 0; }
+  .contacts { text-align:center; margin-top:40px; }
+  .contacts a { display:inline-block; padding:10px 22px; border-radius:10px; background:#5865F2; color:#fff; text-decoration:none; font-weight:bold; }
+  .contacts a:hover { opacity:.85; }
 </style>
 </head>
 <body>
 <header>
-  <h1>forbir.fun</h1>
-  <p class="sub">Мои Minecraft проекты — карты, моды, сборки и всё, что я делаю</p>
+  <h1>⛏ forbir.fun</h1>
+  <p class="sub">Мои Minecraft проекты — карты, моды, сборки</p>
 </header>
 
-<div class="panel">
-  <h2>Мои проекты</h2>
-  <div id="list"></div>
+<div class="topbar">
+  <input class="search" id="search" placeholder="Поиск проектов...">
+  <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">🌙</button>
 </div>
 
-<p style="text-align:center"><a class="admin-link" href="/admin/">Вход для админа</a></p>
+<div class="grid" id="grid"></div>
+<div class="empty" id="empty" style="display:none">Ничего не нашлось 🤷</div>
+
+<div class="contacts">
+  <a href="https://discord.com/users/Forbir_" target="_blank">💬 Discord: @Forbir_</a>
+</div>
 
 <script>
-  function load() {
-    return JSON.parse(localStorage.getItem("projects") || "[]");
-  }
+  function load() { return JSON.parse(localStorage.getItem("projects") || "[]"); }
+  function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
   function render() {
-    const list = load();
-    const box = document.getElementById("list");
-    box.innerHTML = list.length ? "" : "<p>Проекты скоро появятся!</p>";
-    list.forEach((p) => {
+    const q = document.getElementById("search").value.toLowerCase();
+    const grid = document.getElementById("grid");
+    const all = load();
+    const list = all.filter(p => ((p.name + " " + (p.desc||"")).toLowerCase().includes(q)));
+    document.getElementById("empty").style.display = (list.length || !all.length) ? "none" : "block";
+    grid.innerHTML = "";
+    list.forEach(p => {
       const d = document.createElement("div");
       d.className = "card";
-      d.innerHTML = "<b>" + p.name + "</b><br>" + (p.desc || "") +
-        (p.link ? "<br><a href='" + p.link + "'>Открыть</a>" : "");
-      box.appendChild(d);
+      d.innerHTML = (p.img ? "<img class='cover' src='" + esc(p.img) + "' alt=''>" : "") +
+        "<div class='body'>" +
+        "<h3>" + esc(p.name) + "</h3>" +
+        "<p>" + esc(p.desc || "") + "</p>" +
+        (p.link ? "<a class='btn' href='" + esc(p.link) + "' target='_blank'>Скачать / Открыть</a>" : "") +
+        "</div>";
+      grid.appendChild(d);
     });
   }
+  document.getElementById("search").addEventListener("input", render);
+  function toggleTheme() {
+    const b = document.body;
+    const dark = b.dataset.theme === "dark";
+    b.dataset.theme = dark ? "light" : "dark";
+    document.getElementById("themeBtn").textContent = dark ? "☀️" : "🌙";
+    localStorage.setItem("theme", b.dataset.theme);
+  }
+  if (localStorage.getItem("theme") === "light") toggleTheme();
   render();
 </script>
 </body>
