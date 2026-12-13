@@ -58,6 +58,7 @@
   .del:hover { border-color:#ff6b6b; color:#ff6b6b; }
   .edit { background:none; border:1px solid var(--border); color:var(--muted); border-radius:8px; font-size:12px; padding:4px 10px; cursor:pointer; margin-top:6px; }
   .edit:hover { border-color:var(--accent); color:var(--accent); }
+  #importBox { margin-top:16px; }
 </style>
 </head>
 <body>
@@ -74,6 +75,12 @@
 </div>
 
 <div class="panel" id="adminPanel" style="display:none">
+  <div id="importBox" style="display:none">
+    <h2>📦 Перенос со старого сайта</h2>
+    <p class="mini">Нашлись старые проекты и аккаунты, сохранённые в этом браузере. Перенести их в общую базу?</p>
+    <button onclick="importOld()">📥 Импортировать</button>
+  </div>
+
   <h2 id="formTitle">Добавить проект</h2>
   <input id="pName" placeholder="Название проекта">
   <textarea id="pDesc" placeholder="Описание"></textarea>
@@ -101,17 +108,31 @@
   <div id="guestList"></div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="/fb.js"></script>
 <script>
   const PASSWORD = "forbi67";
   let editIndex = -1;
   let imgData = "";
+  let PROJECTS = [];
+  let ACCS = [];
 
-  function load() { return JSON.parse(localStorage.getItem("projects") || "[]"); }
-  function save(list) { localStorage.setItem("projects", JSON.stringify(list)); render(); }
-  function getAccounts() { return JSON.parse(localStorage.getItem("accounts") || "[]"); }
-  function saveAccounts(list) { localStorage.setItem("accounts", JSON.stringify(list)); renderAccounts(); fillAuthors(); }
-  function getGuests() { return JSON.parse(localStorage.getItem("guests") || "[]"); }
   function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+  function getGuests() { return JSON.parse(localStorage.getItem("guests") || "[]"); }
+
+  async function loadProjects() {
+    const snap = await db.collection("projects").orderBy("created", "asc").get();
+    PROJECTS = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  }
+  async function loadAccounts() {
+    const snap = await db.collection("accounts").get();
+    ACCS = snap.docs.map(d => d.data());
+  }
+  async function refreshAll() {
+    await Promise.all([loadProjects(), loadAccounts()]);
+    render(); renderAccounts(); fillAuthors();
+  }
 
   /* ==== ЗАГРУЗКА КАРТИНКИ (файл или Ctrl+V) ==== */
   function fileToDataUrl(file, cb) {
@@ -163,23 +184,45 @@
     });
   }
 
-  function setAccountAvatar(i, dataUrl) {
-    const accs = getAccounts();
-    accs[i].img = dataUrl;
-    saveAccounts(accs);
+  async function setAccountAvatar(i, dataUrl) {
+    try {
+      await db.collection("accounts").doc(ACCS[i].name.toLowerCase()).update({ img: dataUrl });
+      await loadAccounts();
+      renderAccounts();
+    } catch (e) { console.error(e); }
+  }
+
+  /* ==== ИМПОРТ СТАРЫХ ДАННЫХ ==== */
+  async function importOld() {
+    const oldP = JSON.parse(localStorage.getItem("projects") || "[]");
+    const oldA = JSON.parse(localStorage.getItem("accounts") || "[]");
+    for (const p of oldP) {
+      await db.collection("projects").add({
+        name: p.name || "", desc: p.desc || "", img: p.img || "",
+        link: p.link || "", author: p.author || "", created: Date.now()
+      });
+    }
+    for (const a of oldA) {
+      await db.collection("accounts").doc((a.name || "").toLowerCase()).set({
+        name: a.name || "", pass: a.pass || "", verified: !!a.verified,
+        desc: a.desc || "", img: a.img || ""
+      });
+    }
+    localStorage.setItem("importedToFs", "1");
+    document.getElementById("importBox").style.display = "none";
+    await refreshAll();
   }
 
   /* ==== ПРОЕКТЫ ==== */
   function fillAuthors() {
     document.getElementById("pAuthor").innerHTML = "<option value=''>— без автора —</option>" +
-      getAccounts().map(a => "<option value='" + esc(a.name) + "'>" + esc(a.name) + "</option>").join("");
+      ACCS.map(a => "<option value='" + esc(a.name) + "'>" + esc(a.name) + "</option>").join("");
   }
 
   function render() {
-    const list = load();
     const box = document.getElementById("list");
-    box.innerHTML = list.length ? "" : "<p class='mini'>Пока пусто.</p>";
-    list.forEach((p, i) => {
+    box.innerHTML = PROJECTS.length ? "" : "<p class='mini'>Пока пусто.</p>";
+    PROJECTS.forEach((p, i) => {
       const d = document.createElement("div");
       d.className = "item";
       d.innerHTML = "<b>" + esc(p.name) + "</b>" +
@@ -193,7 +236,7 @@
   }
 
   function clearForm() {
-    ["pName","pDesc","pLink","pImgUrl"].forEach(id => document.getElementById(id).value = "");
+    ["pName","pDesc","pLink","pImgUrl"].forEach(x => document.getElementById(x).value = "");
     document.getElementById("pAuthor").value = "";
     setProjectImg("");
     editIndex = -1;
@@ -202,7 +245,7 @@
     document.getElementById("addBtn").textContent = "Добавить";
   }
 
-  function saveProject() {
+  async function saveProject() {
     const name = document.getElementById("pName").value.trim();
     if (!name) return;
     const p = {
@@ -212,14 +255,19 @@
       link: document.getElementById("pLink").value,
       author: document.getElementById("pAuthor").value
     };
-    const list = load();
-    if (editIndex >= 0) { list[editIndex] = p; } else { list.push(p); }
-    clearForm();
-    save(list);
+    try {
+      if (editIndex >= 0) {
+        await db.collection("projects").doc(PROJECTS[editIndex].id).update(p);
+      } else {
+        await db.collection("projects").add({ ...p, created: Date.now() });
+      }
+      clearForm();
+      await refreshAll();
+    } catch (e) { console.error(e); }
   }
 
   function startEdit(i) {
-    const p = load()[i];
+    const p = PROJECTS[i];
     editIndex = i;
     pasteTarget = "project";
     document.getElementById("pName").value = p.name;
@@ -233,14 +281,18 @@
     window.scrollTo(0, 0);
   }
 
-  function delProject(i) { const list = load(); list.splice(i, 1); save(list); }
+  async function delProject(i) {
+    try {
+      await db.collection("projects").doc(PROJECTS[i].id).delete();
+      await refreshAll();
+    } catch (e) { console.error(e); }
+  }
 
   /* ==== АККАУНТЫ ==== */
   function renderAccounts() {
     const box = document.getElementById("accList");
-    const accs = getAccounts();
-    box.innerHTML = accs.length ? "" : "<p class='mini'>Аккаунтов пока нет.</p>";
-    accs.forEach((a, i) => {
+    box.innerHTML = ACCS.length ? "" : "<p class='mini'>Аккаунтов пока нет.</p>";
+    ACCS.forEach((a, i) => {
       const ava = a.img
         ? "<img class='avatar' src='" + esc(a.img) + "'>"
         : "<div class='avatar letter'>" + esc((a.name || "?")[0].toUpperCase()) + "</div>";
@@ -268,18 +320,22 @@
     inp.click();
   }
 
-  function toggleVerify(i, val) {
-    const accs = getAccounts();
-    accs[i].verified = val;
-    saveAccounts(accs);
-  }
-  function delAccount(i) {
-    const accs = getAccounts();
-    accs.splice(i, 1);
-    saveAccounts(accs);
+  async function toggleVerify(i, val) {
+    try {
+      await db.collection("accounts").doc(ACCS[i].name.toLowerCase()).update({ verified: val });
+      await loadAccounts();
+      renderAccounts();
+    } catch (e) { console.error(e); }
   }
 
-  /* ==== ГОСТИ ==== */
+  async function delAccount(i) {
+    try {
+      await db.collection("accounts").doc(ACCS[i].name.toLowerCase()).delete();
+      await refreshAll();
+    } catch (e) { console.error(e); }
+  }
+
+  /* ==== ГОСТИ (пока локальные) ==== */
   function renderGuests() {
     const box = document.getElementById("guestList");
     const g = getGuests();
@@ -295,14 +351,23 @@
   }
 
   /* ==== ВХОД ==== */
-  function login() {
-    if (document.getElementById("pass").value === PASSWORD) {
-      document.getElementById("err").style.display = "none";
-      document.getElementById("loginPanel").style.display = "none";
-      document.getElementById("adminPanel").style.display = "block";
-      render(); renderAccounts(); renderGuests(); fillAuthors();
-    } else {
+  async function login() {
+    if (document.getElementById("pass").value !== PASSWORD) {
       document.getElementById("err").style.display = "block";
+      return;
+    }
+    document.getElementById("err").style.display = "none";
+    document.getElementById("loginPanel").style.display = "none";
+    document.getElementById("adminPanel").style.display = "block";
+    try {
+      await refreshAll();
+      renderGuests();
+      const imported = localStorage.getItem("importedToFs") === "1";
+      const hasOld = (localStorage.getItem("projects") || "[]") !== "[]" || (localStorage.getItem("accounts") || "[]") !== "[]";
+      if (!imported && hasOld) document.getElementById("importBox").style.display = "block";
+    } catch (e) {
+      console.error(e);
+      document.getElementById("list").innerHTML = "<p class='err'>Ошибка базы: " + esc(e.message) + "</p>";
     }
   }
   function logout() {
@@ -319,9 +384,6 @@
     localStorage.setItem("theme", b.dataset.theme);
   }
   if (localStorage.getItem("theme") === "light") toggleTheme();
-
-  document.getElementById("adminPanel").style.display = "none";
-  document.getElementById("loginPanel").style.display = "block";
 </script>
 </body>
 </html>
