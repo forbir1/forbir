@@ -17,6 +17,7 @@
   button.big { width:100%; padding:12px; margin-top:8px; border:none; border-radius:8px; background:linear-gradient(90deg,#00d2ff,#7b5cff); color:#fff; cursor:pointer; font-weight:bold; font-size:15px; }
   .err { color:#ff6b6b; font-size:14px; }
   .ok { color:#4cff88; font-size:14px; }
+  .hint { color:#999; font-size:12px; margin-top:4px; }
 </style>
 </head>
 <body>
@@ -38,6 +39,7 @@
 
     <div id="regForm" style="display:none">
       <input id="rName" placeholder="Придумай ник">
+      <p class="hint">Ник: только английские буквы, без смайлов, цифр и пробелов</p>
       <input id="rPass" type="password" placeholder="Придумай пароль">
       <input id="rPass2" type="password" placeholder="Повтори пароль">
       <p class="err" id="rErr" style="display:none"></p>
@@ -80,6 +82,10 @@
     const pass2 = document.getElementById("rPass2").value;
     const err = document.getElementById("rErr");
     if (!name || !pass) { err.textContent = "Заполни все поля"; err.style.display = "block"; return; }
+    if (!/^[A-Za-z]+$/.test(name)) {
+      err.textContent = "Ник: только английские буквы, без смайлов, цифр и пробелов";
+      err.style.display = "block"; return;
+    }
     if (pass !== pass2) { err.textContent = "Пароли не совпадают"; err.style.display = "block"; return; }
     if (pass.length < 4) { err.textContent = "Пароль минимум 4 символа"; err.style.display = "block"; return; }
     const list = getAccounts();
