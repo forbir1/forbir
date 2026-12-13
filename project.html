@@ -127,10 +127,10 @@
 
   const id = new URLSearchParams(location.search).get("id");
   const box = document.getElementById("content");
+  const pRef = db.collection("projects").doc(id);
+  const cRef = pRef.collection("comments");
 
-  function ckey() { return "comments_" + id; }
-  function loadComments() { return JSON.parse(localStorage.getItem(ckey()) || "[]"); }
-
+  /* ==== КОММЕНТАРИИ (в базе, живые) ==== */
   function renderForm() {
     const area = document.getElementById("formArea");
     const cur = localStorage.getItem("currentUser");
@@ -147,65 +147,77 @@
     }
   }
 
-  function renderComments() {
-    const list = loadComments();
+  function renderComments(list) {
     document.getElementById("cCount").textContent = list.length ? "· " + list.length : "";
     const cbox = document.getElementById("cList");
     cbox.innerHTML = list.length ? "" : "<p class='mini'>Комментариев пока нет. Будь первым!</p>";
-    list.forEach((c, idx) => {
+    const cur = localStorage.getItem("currentUser");
+    list.forEach(c => {
       const v = ACCS.find(a => a.name === c.name);
       const badge = (v && v.verified) ? " ✅" : "";
+      const canDel = cur && cur === c.name;
       const d = document.createElement("div");
       d.className = "comment";
       d.innerHTML = "<span class='who' style='cursor:pointer' onclick=\"location.href='profile.html?u=" +
-        encodeURIComponent(c.name) + "'\">" + esc(c.name) + badge + "</span><span class='when'>" + c.time + "</span>" +
+        encodeURIComponent(c.name) + "'\">" + esc(c.name) + badge + "</span><span class='when'>" + esc(c.time) + "</span>" +
         "<div class='txt'>" + esc(c.text) + "</div>" +
-        "<button class='del' onclick='delComment(" + idx + ")'>Удалить</button>";
+        (canDel ? "<button class='del' onclick='delComment(\"" + esc(c.id) + "\")'>Удалить</button>" : "");
       cbox.appendChild(d);
     });
   }
 
-  function addComment() {
+  function watchComments() {
+    cRef.orderBy("created", "desc").onSnapshot(snap => {
+      renderComments(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }, err => console.error(err));
+  }
+
+  async function addComment() {
     const name = localStorage.getItem("currentUser");
     if (!name) { location.href = "/login.html"; return; }
     const text = document.getElementById("cText").value.trim();
     if (!text) return;
     const now = new Date();
     const time = now.toLocaleDateString("ru-RU") + " " + now.toLocaleTimeString("ru-RU", {hour:"2-digit", minute:"2-digit"});
-    const list = loadComments();
-    list.unshift({ name: name, text: text, time: time });
-    localStorage.setItem(ckey(), JSON.stringify(list));
-    document.getElementById("cText").value = "";
-    renderComments();
+    try {
+      await cRef.add({ name: name, text: text, time: time, created: Date.now() });
+      document.getElementById("cText").value = "";
+    } catch (e) { console.error(e); }
   }
 
-  function delComment(idx) {
-    const list = loadComments();
-    list.splice(idx, 1);
-    localStorage.setItem(ckey(), JSON.stringify(list));
-    renderComments();
+  async function delComment(cid) {
+    try {
+      await cRef.doc(cid).delete();
+    } catch (e) { console.error(e); }
+  }
+
+  /* ==== ЛАЙКИ (в базе) ==== */
+  function drawLike(likes, liked) {
+    const btn = document.getElementById("likeBtn");
+    btn.textContent = (liked ? "❤️ " : "🤍 ") + likes;
+    btn.classList.toggle("liked", liked);
   }
 
   function toggleLike() {
-    const key = "liked_" + id;
-    const liked = localStorage.getItem(key) === "1";
-    const likes = parseInt(localStorage.getItem("likes_" + id) || "0");
-    const nowLiked = !liked;
-    const nowLikes = nowLiked ? likes + 1 : likes - 1;
-    localStorage.setItem(key, nowLiked ? "1" : "0");
-    localStorage.setItem("likes_" + id, String(Math.max(0, nowLikes)));
-    const btn = document.getElementById("likeBtn");
-    btn.textContent = (nowLiked ? "❤️ " : "🤍 ") + Math.max(0, nowLikes);
-    btn.classList.toggle("liked", nowLiked);
+    const liked = localStorage.getItem("liked_" + id) === "1";
+    localStorage.setItem("liked_" + id, liked ? "0" : "1");
+    drawLike(parseInt(document.getElementById("likeBtn").textContent.replace(/\D/g, "")) || 0, !liked);
+    pRef.update({
+      likes: firebase.firestore.FieldValue.increment(liked ? -1 : 1)
+    }).catch(e => console.error(e));
   }
 
+  /* ==== ЗАГРУЗКА ПРОЕКТА ==== */
   (async function init() {
+    try {
+      const as = await db.collection("accounts").get();
+      ACCS = as.docs.map(d => d.data());
+    } catch (e) { console.error(e); }
+
     let p = null;
     try {
-      const snap = await db.collection("accounts").get();
-      ACCS = snap.docs.map(d => d.data());
       if (id) {
-        const doc = await db.collection("projects").doc(id).get();
+        const doc = await pRef.get();
         if (doc.exists) p = { id: doc.id, ...doc.data() };
       }
     } catch (e) {
@@ -221,7 +233,6 @@
 
     document.title = p.name + " — forbir.fun";
     const liked = localStorage.getItem("liked_" + id) === "1";
-    const likes = parseInt(localStorage.getItem("likes_" + id) || "0");
     const authorAcc = p.author ? ACCS.find(a => a.name === p.author) : null;
     const author = p.author
       ? "<div class='author' onclick=\"location.href='profile.html?u=" + encodeURIComponent(p.author) + "'\">" +
@@ -238,11 +249,11 @@
       "<div class='actions'>" +
       (p.link ? "<a class='btn' href='" + esc(p.link) + "' target='_blank'>Скачать / Открыть</a>" : "") +
       "<button class='like" + (liked ? " liked" : "") + "' id='likeBtn' onclick='toggleLike()'>" +
-      (liked ? "❤️ " : "🤍 ") + likes + "</button>" +
+      (liked ? "❤️ " : "🤍 ") + (p.likes || 0) + "</button>" +
       "</div></div></div>";
     document.getElementById("commentsBlock").style.display = "block";
     renderForm();
-    renderComments();
+    watchComments();
   })();
 </script>
 </body>
