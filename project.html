@@ -25,9 +25,10 @@
   .comment .who { font-weight:bold; color:var(--accent); }
   .comment .when { color:var(--muted); font-size:12px; margin-left:8px; }
   .comment .txt { margin-top:6px; line-height:1.5; white-space:pre-wrap; }
-  input.cname, textarea.ctext { width:100%; box-sizing:border-box; padding:10px; margin:8px 0; border-radius:8px; border:1px solid #3335; background:var(--card); color:var(--text); font-size:14px; font-family:Arial, sans-serif; }
-  textarea.ctext { min-height:70px; resize:vertical; }
+  textarea.ctext { width:100%; box-sizing:border-box; padding:10px; margin:8px 0; border-radius:8px; border:1px solid #3335; background:var(--card); color:var(--text); font-size:14px; font-family:Arial, sans-serif; min-height:70px; resize:vertical; }
   button.send { padding:10px 22px; border:none; border-radius:8px; background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff; cursor:pointer; font-weight:bold; }
+  .loginhint { background:var(--card); border-radius:10px; padding:14px; text-align:center; }
+  .loginhint a { color:var(--accent); font-weight:bold; text-decoration:none; }
   .missing { text-align:center; color:var(--muted); padding:60px 0; }
   .mini { color:var(--muted); font-size:13px; }
 </style>
@@ -39,9 +40,7 @@
   <div class="comments" id="commentsBlock" style="display:none">
     <h2>💬 Комментарии <span class="mini" id="cCount"></span></h2>
     <div id="cList"></div>
-    <input class="cname" id="cName" placeholder="Твоё имя (или ник)">
-    <textarea class="ctext" id="cText" placeholder="Напиши комментарий..."></textarea>
-    <button class="send" onclick="addComment()">Отправить</button>
+    <div id="formArea"></div>
   </div>
 </div>
 
@@ -71,11 +70,28 @@
       (liked ? "❤️ " : "🤍 ") + likes + "</button>" +
       "</div></div>";
     document.getElementById("commentsBlock").style.display = "block";
+    renderForm();
     renderComments();
   }
 
   function ckey() { return "comments_" + i; }
   function loadComments() { return JSON.parse(localStorage.getItem(ckey()) || "[]"); }
+
+  function renderForm() {
+    const area = document.getElementById("formArea");
+    const cur = localStorage.getItem("currentUser");
+    if (cur) {
+      const acc = getAccounts().find(a => a.name === cur);
+      const badge = (acc && acc.verified) ? " ✅" : "";
+      area.innerHTML = "<textarea class='ctext' id='cText' placeholder='Напиши комментарий...'></textarea>" +
+        "<p class='mini'>Пишешь как: <b>" + esc(cur) + badge + "</b> · " +
+        "<a href='/login.html' style='color:var(--accent)'>сменить аккаунт</a></p>" +
+        "<button class='send' onclick='addComment()'>Отправить</button>";
+    } else {
+      area.innerHTML = "<div class='loginhint'>Чтобы оставить комментарий, " +
+        "<a href='/login.html'>войдите в аккаунт</a> 👤</div>";
+    }
+  }
 
   function renderComments() {
     const list = loadComments();
@@ -95,15 +111,14 @@
   }
 
   function addComment() {
-    const cur = localStorage.getItem("currentUser");
-    const name = cur || document.getElementById("cName").value.trim() || "Гость";
+    const name = localStorage.getItem("currentUser");
+    if (!name) { location.href = "/login.html"; return; }
     const text = document.getElementById("cText").value.trim();
     if (!text) return;
     const now = new Date();
     const time = now.toLocaleDateString("ru-RU") + " " + now.toLocaleTimeString("ru-RU", {hour:"2-digit", minute:"2-digit"});
     const list = loadComments();
     list.unshift({ name: name, text: text, time: time });
-    localStorage.setItem("my_name", name);
     localStorage.setItem(ckey(), JSON.stringify(list));
     document.getElementById("cText").value = "";
     renderComments();
@@ -132,11 +147,6 @@
     const nowLikes = nowLiked ? likes + 1 : likes - 1;
     btn.textContent = (nowLiked ? "❤️ " : "🤍 ") + Math.max(0, nowLikes);
     btn.classList.toggle("liked", nowLiked);
-  }
-
-  const savedName = localStorage.getItem("my_name");
-  if (savedName && !localStorage.getItem("currentUser")) {
-    document.getElementById("cName").value = savedName;
   }
 </script>
 </body>
