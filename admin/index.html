@@ -58,6 +58,8 @@
   .del:hover { border-color:#ff6b6b; color:#ff6b6b; }
   .edit { background:none; border:1px solid var(--border); color:var(--muted); border-radius:8px; font-size:12px; padding:4px 10px; cursor:pointer; margin-top:6px; }
   .edit:hover { border-color:var(--accent); color:var(--accent); }
+  .okbtn { background:linear-gradient(90deg,#4cff88,#2ecc71); color:#053d1a; }
+  .reward-mini { display:inline-block; padding:2px 8px; border-radius:10px; background:linear-gradient(90deg,#f5b942,#ffdd7a); color:#3d2a05; font-weight:700; font-size:12px; }
   #importBox { margin-top:16px; }
 </style>
 </head>
@@ -104,6 +106,18 @@
   <h2>👥 Аккаунты</h2>
   <div id="accList"></div>
 
+  <h2>🎯 Задания</h2>
+  <p class="mini">Добавь задание и назначь награду в арах. Игрок отправит заявку, ты её проверишь и начислишь ары.</p>
+  <input id="tTitle" placeholder="Название задания (что сделать)">
+  <textarea id="tDesc" placeholder="Описание задания"></textarea>
+  <input id="tReward" type="number" min="1" placeholder="Награда в арах (например 50)">
+  <button onclick="saveTask()">Добавить задание</button>
+  <div id="taskList"></div>
+
+  <h2>📨 Заявки на проверку</h2>
+  <p class="mini">Игрок жмёт «Выполнено!» на сайте — заявка приходит сюда. Принял — ары упали ему на баланс.</p>
+  <div id="subList2"></div>
+
   <h2>👻 Гости сайта <span class="mini" id="gCount"></span></h2>
   <div id="guestList"></div>
 </div>
@@ -117,6 +131,7 @@
   let imgData = "";
   let PROJECTS = [];
   let ACCS = [];
+  let TASKS = [];
 
   function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
@@ -127,6 +142,11 @@
   async function loadAccounts() {
     const snap = await db.collection("accounts").get();
     ACCS = snap.docs.map(d => d.data());
+  }
+  async function loadTasks() {
+    const snap = await db.collection("tasks").orderBy("created", "desc").get();
+    TASKS = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderTasks();
   }
   async function refreshAll() {
     await Promise.all([loadProjects(), loadAccounts()]);
@@ -299,11 +319,12 @@
       d.className = "item";
       d.innerHTML = "<div class='row'>" + ava + "<div style='flex:1'>" +
         "<b>" + esc(a.name) + (a.verified ? " ✅" : "") + "</b>" +
-        "<div class='mini'>Пароль: " + esc(a.pass) + "</div>" +
+        "<div class='mini'>Пароль: " + esc(a.pass) + " · Ары: 🪙 " + (a.ars || 0) + "</div>" +
         (a.desc ? "<div class='mini'>" + esc(a.desc) + "</div>" : "") +
         "<label class='vcheck'><input type='checkbox' style='width:auto' " + (a.verified ? "checked" : "") +
         " onchange='toggleVerify(" + i + ", this.checked)'> Галочка ✅</label>" +
         " <button class='edit' onclick='askAvatar(" + i + ")'>Фото</button>" +
+        " <button class='edit' onclick='changeArs(" + i + ")'>Ары</button>" +
         " <button class='del' onclick='delAccount(" + i + ")'>Удалить</button>" +
         "</div></div>";
       box.appendChild(d);
@@ -317,6 +338,19 @@
     inp.type = "file"; inp.accept = "image/*";
     inp.onchange = () => fileToUrlTarget(inp.files[0]);
     inp.click();
+  }
+
+  async function changeArs(i) {
+    const cur = ACCS[i].ars || 0;
+    const val = prompt("Сколько аров у " + ACCS[i].name + "? (сейчас: " + cur + ")", cur);
+    if (val === null) return;
+    const n = parseInt(val);
+    if (isNaN(n) || n < 0) { alert("Нужно число от 0 и больше"); return; }
+    try {
+      await db.collection("accounts").doc(ACCS[i].name.toLowerCase()).update({ ars: n });
+      await loadAccounts();
+      renderAccounts();
+    } catch (e) { console.error(e); }
   }
 
   async function toggleVerify(i, val) {
@@ -334,7 +368,89 @@
     } catch (e) { console.error(e); }
   }
 
-  /* ==== ГОСТИ (теперь из общей базы) ==== */
+  /* ==== ЗАДАНИЯ ==== */
+  function renderTasks() {
+    const box = document.getElementById("taskList");
+    box.innerHTML = TASKS.length ? "" : "<p class='mini'>Заданий пока нет.</p>";
+    TASKS.forEach((t, i) => {
+      const d = document.createElement("div");
+      d.className = "item";
+      d.innerHTML = "<b>" + esc(t.title) + "</b> <span class='reward-mini'>🪙 " + (t.reward || 0) + " аров</span>" +
+        (t.desc ? "<div class='mini'>" + esc(t.desc) + "</div>" : "") +
+        "<br><button class='del' onclick='delTask(\"" + esc(t.id) + "\")'>Удалить</button>";
+      box.appendChild(d);
+    });
+  }
+
+  async function saveTask() {
+    const title = document.getElementById("tTitle").value.trim();
+    const reward = parseInt(document.getElementById("tReward").value);
+    if (!title) { alert("Напиши название задания"); return; }
+    if (isNaN(reward) || reward < 1) { alert("Награда — число от 1 и больше"); return; }
+    try {
+      await db.collection("tasks").add({
+        title: title,
+        desc: document.getElementById("tDesc").value,
+        reward: reward,
+        created: Date.now()
+      });
+      document.getElementById("tTitle").value = "";
+      document.getElementById("tDesc").value = "";
+      document.getElementById("tReward").value = "";
+      await loadTasks();
+    } catch (e) { console.error(e); }
+  }
+
+  async function delTask(id) {
+    if (!confirm("Удалить задание?")) return;
+    try {
+      await db.collection("tasks").doc(id).delete();
+      await loadTasks();
+    } catch (e) { console.error(e); }
+  }
+
+  /* ==== ЗАЯВКИ ==== */
+  async function renderSubs() {
+    const box = document.getElementById("subList2");
+    try {
+      const snap = await db.collection("submissions").where("status", "==", "pending").orderBy("created", "asc").get();
+      box.innerHTML = snap.empty ? "<p class='mini'>Новых заявок нет.</p>" : "";
+      snap.forEach(doc => {
+        const s = doc.data();
+        const d = document.createElement("div");
+        d.className = "item";
+        d.innerHTML = "<b>" + esc(s.user) + "</b> сдал: <b>" + esc(s.taskTitle) + "</b> " +
+          "<span class='reward-mini'>🪙 +" + (s.reward || 0) + "</span>" +
+          "<div class='mini'>" + esc(s.time || "") + "</div>" +
+          "<br><button class='okbtn' onclick='approveSub(\"" + doc.id + "\"," + (s.reward || 0) + ",\"" + esc(s.user) + "\")'>✅ Принять</button>" +
+          "<button class='del' onclick='rejectSub(\"" + doc.id + "\")'>❌ Отклонить</button>";
+        box.appendChild(d);
+      });
+    } catch (e) {
+      console.error(e);
+      box.innerHTML = "<p class='err'>Ошибка загрузки заявок: " + esc(e.message) + "</p>";
+    }
+  }
+
+  async function approveSub(id, reward, user) {
+    try {
+      await db.collection("submissions").doc(id).update({ status: "done" });
+      await db.collection("accounts").doc((user || "").toLowerCase())
+        .set({ ars: firebase.firestore.FieldValue.increment(reward) }, { merge: true });
+      await renderSubs();
+      await loadAccounts();
+      renderAccounts();
+    } catch (e) { console.error(e); }
+  }
+
+  async function rejectSub(id) {
+    try {
+      await db.collection("submissions").doc(id).update({ status: "rejected" });
+      await renderSubs();
+    } catch (e) { console.error(e); }
+  }
+
+  /* ==== ГОСТИ ==== */
   async function renderGuests() {
     const box = document.getElementById("guestList");
     box.innerHTML = "<p class='mini'>Загрузка...</p>";
@@ -367,6 +483,8 @@
     document.getElementById("adminPanel").style.display = "block";
     try {
       await refreshAll();
+      await loadTasks();
+      await renderSubs();
       await renderGuests();
       const imported = localStorage.getItem("importedToFs") === "1";
       const hasOld = (localStorage.getItem("projects") || "[]") !== "[]" || (localStorage.getItem("accounts") || "[]") !== "[]";
