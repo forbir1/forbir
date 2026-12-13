@@ -108,7 +108,7 @@
   <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">🌙</button>
 </div>
 
-<div class="grid" id="grid"></div>
+<div class="grid" id="grid"><div class="empty">Загрузка...</div></div>
 <div class="empty" id="empty" style="display:none">Ничего не нашлось 🤷</div>
 
 <div class="contacts">
@@ -117,6 +117,9 @@
 
 <footer>© forbir.fun</footer>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="/fb.js"></script>
 <script>
   /* ==== ПЕСЧАНЫЙ ЭФФЕКТ ==== */
   const canvas = document.getElementById("sand");
@@ -167,14 +170,14 @@
   }
   tick();
 
-  /* ==== УЧЁТ ГОСТЕЙ ==== */
+  /* ==== УЧЁТ ГОСТЕЙ (пока локальный) ==== */
   if (!localStorage.getItem("currentUser")) {
     const guests = JSON.parse(localStorage.getItem("guests") || "[]");
     let me = guests.find(x => x.id === localStorage.getItem("guestId"));
     if (!me) {
-      const id = Math.random().toString(36).slice(2, 8);
-      localStorage.setItem("guestId", id);
-      me = { id: id, visits: 0, first: "", last: "" };
+      const gid = Math.random().toString(36).slice(2, 8);
+      localStorage.setItem("guestId", gid);
+      me = { id: gid, visits: 0, first: "", last: "" };
       guests.push(me);
     }
     const now = new Date();
@@ -185,26 +188,24 @@
     localStorage.setItem("guests", JSON.stringify(guests));
   }
 
-  /* ==== САЙТ ==== */
-  function load() { return JSON.parse(localStorage.getItem("projects") || "[]"); }
-  function getAccounts() { return JSON.parse(localStorage.getItem("accounts") || "[]"); }
+  /* ==== САЙТ НА FIRESTORE ==== */
+  let PROJECTS = [];
+  let ACCS = [];
+
+  function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
   function isVerified(nick) {
-    const a = getAccounts().find(x => x.name === nick);
+    const a = ACCS.find(x => x.name === nick);
     return !!(a && a.verified);
   }
   function updateAccBtn() {
     const nick = localStorage.getItem("currentUser");
     const btn = document.getElementById("accBtn");
-    if (nick) {
-      btn.textContent = (isVerified(nick) ? "👤 " + nick + " ✅" : "👤 " + nick);
-    } else {
-      btn.textContent = "Войти";
-    }
+    btn.textContent = nick ? (isVerified(nick) ? "👤 " + nick + " ✅" : "👤 " + nick) : "Войти";
   }
-  function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
   function avaHTML(nick) {
-    const a = getAccounts().find(x => x.name === nick);
+    const a = ACCS.find(x => x.name === nick);
     if (a && a.img) return "<img class='ava' src='" + esc(a.img) + "'>";
     return "<div class='ava letter'>" + esc((nick || "?")[0].toUpperCase()) + "</div>";
   }
@@ -222,15 +223,14 @@
   function render() {
     const q = document.getElementById("search").value.toLowerCase();
     const grid = document.getElementById("grid");
-    const all = load();
-    const list = all.filter(p => ((p.name + " " + (p.desc||"")).toLowerCase().includes(q)));
-    document.getElementById("empty").style.display = (list.length || !all.length) ? "none" : "block";
+    const list = PROJECTS.filter(p => ((p.name + " " + (p.desc||"")).toLowerCase().includes(q)));
+    document.getElementById("empty").style.display = (list.length || !PROJECTS.length) ? "none" : "block";
     grid.innerHTML = "";
     list.forEach((p, idx) => {
       const d = document.createElement("div");
       d.className = "card";
       d.style.animationDelay = Math.min(idx * 0.06, 0.5) + "s";
-      d.onclick = () => location.href = "project.html?i=" + idx;
+      d.onclick = () => location.href = "project.html?id=" + encodeURIComponent(p.id);
       d.innerHTML = coverHTML(p) +
         "<div class='body'>" +
         (p.author ? "<div class='author'>" + avaHTML(p.author) +
@@ -243,7 +243,9 @@
       grid.appendChild(d);
     });
   }
+
   document.getElementById("search").addEventListener("input", render);
+
   function toggleTheme() {
     const b = document.body;
     const dark = b.dataset.theme === "dark";
@@ -252,8 +254,23 @@
     localStorage.setItem("theme", b.dataset.theme);
   }
   if (localStorage.getItem("theme") === "light") toggleTheme();
-  updateAccBtn();
-  render();
+
+  (async function init() {
+    try {
+      const [ps, as] = await Promise.all([
+        db.collection("projects").orderBy("created", "asc").get(),
+        db.collection("accounts").get()
+      ]);
+      PROJECTS = ps.docs.map(d => ({ id: d.id, ...d.data() }));
+      ACCS = as.docs.map(d => d.data());
+      updateAccBtn();
+      render();
+    } catch (e) {
+      console.error(e);
+      document.getElementById("grid").innerHTML =
+        "<div class='empty'>Не удалось загрузить проекты. Проверь интернет и что база Firestore создана 🙃</div>";
+    }
+  })();
 </script>
 </body>
 </html>
