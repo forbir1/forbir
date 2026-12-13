@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>forbir.fun — Minecraft проекты</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0d1117; color: #e6edf3;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    background: #161b22; border-bottom: 2px solid #2ea043;
+    padding: 18px 24px; display: flex; justify-content: space-between; align-items: center;
+  }
+  header h1 { color: #2ea043; font-size: 24px; }
+  header h1 span { color: #e6edf3; }
+  .container { max-width: 1000px; margin: 0 auto; padding: 30px 20px; }
+  .hero { text-align: center; margin-bottom: 40px; }
+  .hero h2 { font-size: 32px; margin-bottom: 10px; }
+  .hero p { color: #8b949e; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+  .card {
+    background: #161b22; border: 1px solid #30363d; border-radius: 10px;
+    padding: 20px; transition: border-color .2s;
+  }
+  .card:hover { border-color: #2ea043; }
+  .card h3 { margin-bottom: 8px; color: #58d36a; }
+  .tag {
+    display: inline-block; background: #238636; color: #fff; font-size: 12px;
+    padding: 2px 10px; border-radius: 20px; margin-bottom: 10px;
+  }
+  .card p { color: #8b949e; font-size: 14px; margin-bottom: 15px; min-height: 40px; }
+  .card a {
+    display: inline-block; background: #238636; color: #fff; text-decoration: none;
+    padding: 8px 18px; border-radius: 6px; font-size: 14px;
+  }
+  .card a:hover { background: #2ea043; }
+  .empty { text-align: center; color: #8b949e; padding: 60px 0; grid-column: 1/-1; }
+  /* админка */
+  .admin-box {
+    background: #161b22; border: 1px solid #30363d; border-radius: 10px;
+    max-width: 500px; margin: 60px auto; padding: 30px;
+  }
+  .admin-box h2 { margin-bottom: 20px; color: #58d36a; }
+  input, textarea {
+    width: 100%; background: #0d1117; border: 1px solid #30363d; color: #e6edf3;
+    padding: 10px; border-radius: 6px; margin-bottom: 12px; font-size: 14px;
+  }
+  textarea { min-height: 70px; resize: vertical; }
+  button {
+    background: #238636; color: #fff; border: none; padding: 10px 20px;
+    border-radius: 6px; cursor: pointer; font-size: 14px;
+  }
+  button:hover { background: #2ea043; }
+  button.danger { background: #b62324; }
+  button.danger:hover { background: #da3633; }
+  .item {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #0d1117; border: 1px solid #30363d; border-radius: 6px;
+    padding: 12px; margin-bottom: 8px;
+  }
+  .topbar { display: flex; gap: 10px; justify-content: flex-end; margin-bottom: 20px; }
+  .error { color: #f85149; font-size: 13px; margin-bottom: 10px; display: none; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+  <!-- ПУБЛИЧНАЯ ЧАСТЬ -->
+  <div id="public">
+    <header>
+      <h1>forbir<span>.fun</span></h1>
+    </header>
+    <div class="container">
+      <div class="hero">
+        <h2>Мои Minecraft проекты</h2>
+        <p>Карты, моды, сборки и всё, что я делаю</p>
+      </div>
+      <div class="grid" id="grid"></div>
+    </div>
+  </div>
+
+  <!-- АДМИНКА -->
+  <div id="loginPage" class="hidden">
+    <div class="admin-box">
+      <h2>Вход в админ-панель</h2>
+      <div class="error" id="loginError">Неверный пароль</div>
+      <input type="password" id="passInput" placeholder="Пароль">
+      <button onclick="login()">Войти</button>
+    </div>
+  </div>
+
+  <div id="adminPage" class="hidden">
+    <div class="container">
+      <div class="topbar">
+        <button onclick="showPublic()">На сайт</button>
+        <button onclick="logout()">Выйти</button>
+      </div>
+      <div class="admin-box" style="max-width:700px; margin:0 auto 30px;">
+        <h2>Добавить проект</h2>
+        <input id="fTitle" placeholder="Название проекта">
+        <input id="fTag" placeholder="Тег (например: Мод, Карта, 1.20.4)">
+        <textarea id="fDesc" placeholder="Описание"></textarea>
+        <input id="fLink" placeholder="Ссылка на скачивание">
+        <button onclick="addProject()">Добавить</button>
+      </div>
+      <div class="admin-box" style="max-width:700px; margin:0 auto;">
+        <h2>Мои проекты</h2>
+        <div id="adminList"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const ADMIN_PASS = 'forbir2026'; // поменяй пароль здесь
+
+function getProjects() {
+  return JSON.parse(localStorage.getItem('forbir_projects') || '[]');
+}
+function saveProjects(list) {
+  localStorage.setItem('forbir_projects', JSON.stringify(list));
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderPublic() {
+  const list = getProjects();
+  const grid = document.getElementById('grid');
+  if (!list.length) {
+    grid.innerHTML = '<div class="empty">Пока пусто — проекты скоро появятся!</div>';
+    return;
+  }
+  grid.innerHTML = list.map(p =>
+    '<div class="card">' +
+    '<h3>' + escapeHtml(p.title) + '</h3>' +
+    (p.tag ? '<span class="tag">' + escapeHtml(p.tag) + '</span>' : '') +
+    '<p>' + escapeHtml(p.desc) + '</p>' +
+    (p.link ? '<a href="' + escapeHtml(p.link) + '" target="_blank">Скачать / Открыть</a>' : '') +
+    '</div>'
+  ).join('');
+}
+
+function isLoginPage() {
+  return location.pathname.replace(/\/+$/,'').toLowerCase() === '/admin';
+}
+
+function showAdmin() {
+  document.getElementById('public').classList.add('hidden');
+  document.getElementById('loginPage').classList.remove('hidden');
+  document.getElementById('adminPage').classList.add('hidden');
+  document.title = 'Админ-панель — forbir.fun';
+}
+function showAdminPanel() {
+  document.getElementById('public').classList.add('hidden');
+  document.getElementById('loginPage').classList.add('hidden');
+  document.getElementById('adminPage').classList.remove('hidden');
+  renderAdminList();
+}
+function showPublic() {
+  document.getElementById('public').classList.remove('hidden');
+  document.getElementById('loginPage').classList.add('hidden');
+  document.getElementById('adminPage').classList.add('hidden');
+  document.title = 'forbir.fun — Minecraft проекты';
+  history.replaceState(null, '', '/');
+  renderPublic();
+}
+function login() {
+  if (document.getElementById('passInput').value === ADMIN_PASS) {
+    sessionStorage.setItem('forbir_admin', '1');
+    showAdminPanel();
+  } else {
+    document.getElementById('loginError').style.display = 'block';
+  }
+}
+function logout() {
+  sessionStorage.removeItem('forbir_admin');
+  showAdmin();
+}
+function renderAdminList() {
+  const list = getProjects();
+  const box = document.getElementById('adminList');
+  if (!list.length) { box.innerHTML = '<p style="color:#8b949e">Проектов пока нет.</p>'; return; }
+  box.innerHTML = list.map((p, i) =>
+    '<div class="item"><span>' + escapeHtml(p.title) +
+    (p.tag ? ' <small style="color:#8b949e">(' + escapeHtml(p.tag) + ')</small>' : '') +
+    '</span><button class="danger" onclick="deleteProject(' + i + ')">Удалить</button></div>'
+  ).join('');
+}
+function addProject() {
+  const title = document.getElementById('fTitle').value.trim();
+  if (!title) return alert('Впиши название');
+  const list = getProjects();
+  list.push({
+    title: title,
+    tag: document.getElementById('fTag').value.trim(),
+    desc: document.getElementById('fDesc').value.trim(),
+    link: document.getElementById('fLink').value.trim()
+  });
+  saveProjects(list);
+  document.getElementById('fTitle').value = '';
+  document.getElementById('fTag').value = '';
+  document.getElementById('fDesc').value = '';
+  document.getElementById('fLink').value = '';
+  renderAdminList();
+}
+function deleteProject(i) {
+  const list = getProjects();
+  list.splice(i, 1);
+  saveProjects(list);
+  renderAdminList();
+}
+
+// запуск
+if (isLoginPage()) {
+  if (sessionStorage.getItem('forbir_admin') === '1') showAdminPanel();
+  else showAdmin();
+} else {
+  renderPublic();
+}
+</script>
+</body>
+</html>
