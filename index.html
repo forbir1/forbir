@@ -170,22 +170,29 @@
   }
   tick();
 
-  /* ==== УЧЁТ ГОСТЕЙ (пока локальный) ==== */
+  /* ==== УЧЁТ ГОСТЕЙ (теперь в общей базе!) ==== */
   if (!localStorage.getItem("currentUser")) {
-    const guests = JSON.parse(localStorage.getItem("guests") || "[]");
-    let me = guests.find(x => x.id === localStorage.getItem("guestId"));
-    if (!me) {
-      const gid = Math.random().toString(36).slice(2, 8);
-      localStorage.setItem("guestId", gid);
-      me = { id: gid, visits: 0, first: "", last: "" };
-      guests.push(me);
-    }
-    const now = new Date();
-    const stamp = now.toLocaleDateString("ru-RU") + " " + now.toLocaleTimeString("ru-RU", {hour:"2-digit", minute:"2-digit"});
-    if (!me.first) me.first = stamp;
-    me.visits++;
-    me.last = stamp;
-    localStorage.setItem("guests", JSON.stringify(guests));
+    (async () => {
+      let gid = localStorage.getItem("guestId");
+      if (!gid) {
+        gid = Math.random().toString(36).slice(2, 8);
+        localStorage.setItem("guestId", gid);
+      }
+      const now = new Date();
+      const stamp = now.toLocaleDateString("ru-RU") + " " + now.toLocaleTimeString("ru-RU", {hour:"2-digit", minute:"2-digit"});
+      try {
+        const ref = db.collection("guests").doc(gid);
+        const doc = await ref.get();
+        if (!doc.exists) {
+          await ref.set({ id: gid, visits: 1, first: stamp, last: stamp, created: Date.now() });
+        } else {
+          await ref.update({
+            visits: firebase.firestore.FieldValue.increment(1),
+            last: stamp
+          });
+        }
+      } catch (e) { console.error("guest track:", e); }
+    })();
   }
 
   /* ==== САЙТ НА FIRESTORE ==== */
@@ -268,7 +275,7 @@
     } catch (e) {
       console.error(e);
       document.getElementById("grid").innerHTML =
-        "<div class='empty'>Не удалось загрузить проекты. Проверь интернет и что база Firestore создана 🙃</div>";
+        "<div class='empty'>Не удалось загрузить проекты. Проверь интернет 🙃</div>";
     }
   })();
 </script>
