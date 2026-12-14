@@ -58,6 +58,12 @@
   .sub { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin:8px 0; font-size:14px; }
   .tapbox { margin-top:20px; }
   .taphint { font-size:12px; color:var(--muted); margin-top:8px; min-height:16px; text-align:center; }
+  .wdrow { display:flex; gap:8px; margin-top:8px; }
+  .wdrow input {
+    flex:1; padding:10px; border:1px solid var(--border); border-radius:8px;
+    background:var(--panel); color:var(--text); font-size:14px; outline:none;
+  }
+  .wdrow input:focus { border-color:var(--accent); }
 </style>
 </head>
 <body>
@@ -75,6 +81,18 @@
   const nick = localStorage.getItem("currentUser");
   const box = document.getElementById("content");
   if (localStorage.getItem("theme") === "light") document.body.dataset.theme = "light";
+
+  const WEBHOOK_URL = "https://discord.com/api/webhooks/1582048662442479667/TGCe5ptHSH5bdsCI9-o1arq9muZDbaNX4EBaXFGSSeTho2ZstO9zC_HTn-mjhaV5A_Eu";
+
+  async function notifyDiscord(text) {
+    try {
+      await fetch(WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: text })
+      });
+    } catch (e) { console.error("webhook:", e); }
+  }
 
   if (!nick) {
     box.innerHTML = "<div class='panel'><h1>Ары</h1>" +
@@ -96,9 +114,17 @@
       "<div id='taskList'><p class='mini'>Загрузка...</p></div>" +
       "<h2>Мои заявки</h2>" +
       "<div id='subList'><p class='mini'>Загрузка...</p></div>" +
+
+      "<h2>Вывод аров</h2>" +
+      "<div class='sub'>Минимум для вывода — 25 аров. Заявку проверяет админ.</div>" +
+      "<div class='wdrow'>" +
+      "<input id='wdAmount' type='number' min='25' step='1' placeholder='Сколько вывести'>" +
+      "<button class='do' id='wdBtn'>Вывести</button>" +
+      "</div>" +
       "</div>";
 
     const accRef = db.collection("accounts").doc(nick.toLowerCase());
+    const MIN_WITHDRAW = 25;
 
     async function loadBalance() {
       try {
@@ -141,6 +167,28 @@
           tapBtn.textContent = "Ждите " + left + " сек";
         }
       }, 1000);
+    });
+
+    /* ==== ВЫВОД АРОВ ==== */
+    document.getElementById("wdBtn").addEventListener("click", async () => {
+      const amount = Math.floor(+document.getElementById("wdAmount").value);
+      if (!amount || amount < MIN_WITHDRAW) { alert("Минимум для вывода — " + MIN_WITHDRAW + " аров"); return; }
+      try {
+        const d = await accRef.get();
+        const bal = (d.exists && d.data().ars) ? d.data().ars : 0;
+        if (bal < amount) { alert("Недостаточно аров: у вас " + bal.toLocaleString("ru-RU")); return; }
+        const now = new Date();
+        await db.collection("withdrawals").add({
+          user: nick,
+          amount: amount,
+          status: "pending",
+          time: now.toLocaleDateString("ru-RU") + " " + now.toLocaleTimeString("ru-RU", {hour:"2-digit", minute:"2-digit"}),
+          created: Date.now()
+        });
+        document.getElementById("wdAmount").value = "";
+        alert("Заявка отправлена. Админ получит уведомление и свяжется с вами.");
+        notifyDiscord("**Заявка на вывод**\nИгрок: " + nick + "\nСумма: " + amount + " ар\nВремя: " + now.toLocaleString("ru-RU"));
+      } catch (e) { console.error(e); alert("Ошибка отправки заявки"); }
     });
 
     function stBadge(s) {
